@@ -117,6 +117,11 @@
   <label for="daylightOnly" style="cursor:pointer">Daylight hours only</label>
 </div>
 <div class="thr-row">
+  <label>Need at least</label>
+  <input type="range" id="durThr" min="1" max="24" value="1" step="1">
+  <span id="durThrVal">1 hr</span>
+</div>
+<div class="thr-row">
   <label>Sky conditions</label>
   <select id="skyReq">
     <option value="3">Any (incl. overcast)</option>
@@ -185,6 +190,11 @@ document.getElementById('moonPct').addEventListener('input', e => {
   if (window._lastData) render(window._lastData);
 });
 document.getElementById('skyReq').addEventListener('change', () => {
+  if (window._lastData) render(window._lastData);
+});
+document.getElementById('durThr').addEventListener('input', e => {
+  const v = parseInt(e.target.value, 10);
+  document.getElementById('durThrVal').textContent = v === 1 ? '1 hr' : `${v} hrs`;
   if (window._lastData) render(window._lastData);
 });
 
@@ -421,14 +431,22 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       if (moonMin > 0 && !isDaylight(i) && !goodMoon(i)) return false;
       return true;
     };
-    const dryNow = isDry(cur);
+    const minDur = parseInt(document.getElementById('durThr').value, 10);
+
+    // Returns true if minDur consecutive hours starting at i are all comfortable
+    const hasWindow = i => {
+      for (let j=i; j<i+minDur && j<time.length; j++) if (!isDry(j)) return false;
+      return i + minDur <= time.length;
+    };
+
+    const dryNow = hasWindow(cur);
 
     // Count how many distinct days the forecast covers from now
     const forecastDays = new Set(time.slice(cur).map(t => new Date(t).toDateString())).size;
 
     // Find first comfortable window across all forecast days
     let dryAt = -1;
-    for (let i=cur; i<time.length; i++) if (isDry(i)) { dryAt=i; break; }
+    for (let i=cur; i<time.length; i++) if (hasWindow(i)) { dryAt=i; break; }
 
     // Headline
     let headline, detail, heroClass='';
@@ -441,9 +459,10 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       detail    = `RH ${rh[cur]}% (threshold ${thr}%)`;
     } else if (dryAt !== -1) {
       const sameDay = new Date(time[dryAt]).toDateString() === new Date().toDateString();
+      const durSufx = minDur > 1 ? ` (${minDur}h window)` : '';
       headline = sameDay
-        ? `Air dries out today around ${fmt(time[dryAt])}`
-        : `Air dries out ${fmtFull(time[dryAt])}`;
+        ? `Comfortable today around ${fmt(time[dryAt])}${durSufx}`
+        : `Comfortable ${fmtFull(time[dryAt])}${durSufx}`;
       detail = `RH ${rh[cur]}% now → ${rh[dryAt]}% at ${fmtFull(time[dryAt])}`;
     } else {
       // Find the best hour (lowest RH) and explain why it still fails
