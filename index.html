@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>When Can I Do Stuff Outside?</title>
 <style>
-  body { font-family: sans-serif; background:#0f172a; color:#e2e8f0; padding:1.5rem; max-width:580px; margin:0 auto; }
+  body { font-family: sans-serif; background:#0f172a; color:#e2e8f0; padding:1rem 1.5rem; display:flex; gap:1.5rem; min-height:100vh; box-sizing:border-box; }
+  #sidebar { width:260px; flex-shrink:0; }
+  #main    { flex:1; min-width:0; }
   h1   { font-size:1.3rem; color:#f8fafc; margin-bottom:.3rem; }
   .sub { font-size:.82rem; color:#64748b; margin-bottom:1.2rem; }
 
@@ -93,16 +95,18 @@
 
   /* Two-panel output table */
   .out-table  { border:1px solid #334155; border-radius:.6rem; overflow:hidden; margin-top:.4rem; }
-  .out-heads  { display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid #334155; }
+  .out-heads  { display:grid; grid-template-columns:240px 1fr; border-bottom:1px solid #334155; }
   .out-head   { padding:.35rem .9rem; font-size:.68rem; font-weight:700; text-transform:uppercase;
                 letter-spacing:.08em; color:#64748b; background:#0f172a; }
   .out-head:first-child { border-right:1px solid #334155; }
-  .out-body   { display:grid; grid-template-columns:1fr 1fr; }
+  .out-body   { display:grid; grid-template-columns:240px 1fr; }
   .out-cur    { padding:.8rem .9rem; border-right:1px solid #334155; }
   .out-fcast  { padding:.8rem .6rem; overflow-x:auto; }
+  .rh-row     { flex-wrap:nowrap; }
 </style>
 </head>
 <body>
+<div id="sidebar">
 <h1>🌤 When Can I Do Stuff Outside?</h1>
 <p class="sub">Monitors hourly conditions — keeps checking until it's comfortable outside</p>
 
@@ -161,8 +165,11 @@
   <span id="pollMsg">Monitoring…</span>
   <span id="countdown"></span>
 </div>
+</div><!-- #sidebar -->
 
+<div id="main">
 <div id="out"></div>
+</div><!-- #main -->
 
 <script>
 'use strict';
