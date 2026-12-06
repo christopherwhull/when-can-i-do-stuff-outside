@@ -136,6 +136,8 @@
   .strip-lbl .moon-day { font-size:.75rem; color:#fbbf24; text-transform:none; letter-spacing:0; }
   .strip-lbl .ok-windows { margin-left:auto; font-size:.95rem; color:#fb923c; font-weight:700; text-transform:none; letter-spacing:0; white-space:nowrap; }
   .updated   { font-size:.7rem; color:#334155; margin-top:.6rem; text-align:right; }
+  .win-link  { cursor:pointer; border-bottom:1px dashed #fb923c; padding:.05rem .1rem; border-radius:.2rem; }
+  .win-link:hover { background:#fb923c22; }
 
   /* Two-panel output table */
   .out-table  { border:1px solid #334155; border-radius:.6rem; overflow:hidden; margin-top:.4rem; width:100%; }
@@ -703,15 +705,18 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
     for (const [dayStr, idxs] of Object.entries(days)) {
       const okIdxs = idxs.filter(i => isDry(i));
       if (!okIdxs.length) continue;
-      const wins = [];
+      const winSpans = [];
       for (let k=0; k<okIdxs.length; ) {
         let s=okIdxs[k], e=okIdxs[k];
         while (k+1<okIdxs.length && okIdxs[k+1]===okIdxs[k]+1) { k++; e=okIdxs[k]; }
-        wins.push(s===e ? fmtHr(s) : `${fmtHr(s)}–${fmtHr(e)}`);
+        const tS = new Date(time[s]).toISOString();
+        const tE = new Date(new Date(time[e]).getTime()+3600000).toISOString(); // end = last hour + 1h
+        const lbl2 = s===e ? fmtHr(s) : `${fmtHr(s)}–${fmtHr(e)}`;
+        winSpans.push(`<span class="win-link" data-start="${tS}" data-end="${tE}" data-loc="${name}" title="Add to calendar / set alarm">${lbl2}</span>`);
         k++;
       }
       const lbl = dayStr===todayStr?'Today':dayStr===tomorrowStr?'Tomorrow':new Date(dayStr).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
-      windowRows += `<tr><td style="color:#fb923c;font-weight:700;padding-right:.6rem;white-space:nowrap">${lbl}</td><td style="color:#fb923c;font-weight:600;white-space:nowrap">${wins.join(', ')}</td></tr>`;
+      windowRows += `<tr><td style="color:#fb923c;font-weight:700;padding-right:.6rem;white-space:nowrap">${lbl}</td><td style="color:#fb923c;font-weight:600;white-space:nowrap">${winSpans.join(' ')}</td></tr>`;
     }
     if (windowRows) detail += `<table style="margin-top:.6rem"><tbody>${windowRows}</tbody></table>`;
 
@@ -832,6 +837,50 @@ function fmt(iso) {
   return `${h-12}:${p(m)} PM`;
 }
 function p(n){ return n.toString().padStart(2,'0'); }
+
+// ── Calendar / alarm for acceptable windows ───────────────────────────────
+function icsDate(iso) {
+  // Returns YYYYMMDDTHHmmss (local time) for ICS
+  const d = new Date(iso);
+  const pad = n => n.toString().padStart(2,'0');
+  return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+}
+
+function downloadICS(start, end, loc) {
+  const uid = `outside-${Date.now()}@whencanigoout`;
+  const now = icsDate(new Date().toISOString());
+  const summary = `🌤 Outside Time — ${loc}`;
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//When Can I Do Stuff Outside//EN',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${now}`,
+    `DTSTART:${icsDate(start)}`,
+    `DTEND:${icsDate(end)}`,
+    `SUMMARY:${summary}`,
+    'BEGIN:VALARM',
+    'TRIGGER:-PT15M',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${summary} starts in 15 minutes`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+  const blob = new Blob([ics], {type:'text/calendar;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'outside-time.ics';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('.win-link');
+  if (!el) return;
+  downloadICS(el.dataset.start, el.dataset.end, el.dataset.loc);
+});
 </script>
 </body>
 </html>
