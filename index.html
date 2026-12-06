@@ -146,9 +146,14 @@
   </select>
 </div>
 <div class="thr-row" id="moonRow">
-  <label>🌕 Moon phase ≥</label>
-  <input type="range" id="moonPct" min="0" max="100" value="75" step="5" style="accent-color:#fbbf24">
-  <span id="moonPctVal" style="color:#fbbf24;min-width:3rem">75%</span>
+  <label>🌕 Moon ≥</label>
+  <input type="range" id="moonMin" min="0" max="100" value="0" step="5" style="accent-color:#fbbf24">
+  <span id="moonMinVal" style="color:#fbbf24;min-width:2.5rem">Off</span>
+</div>
+<div class="thr-row" id="moonMaxRow">
+  <label>🌕 Moon ≤</label>
+  <input type="range" id="moonMax" min="0" max="100" value="100" step="5" style="accent-color:#fbbf24">
+  <span id="moonMaxVal" style="color:#fbbf24;min-width:2.5rem">100%</span>
 </div>
 
 <div id="pollBar">
@@ -196,13 +201,25 @@ document.getElementById('wndThr').addEventListener('input', e => {
   if (window._lastData) render(window._lastData);
 });
 document.getElementById('daylightOnly').addEventListener('change', e => {
-  // Moon option only makes sense when not limiting to daylight
-  document.getElementById('moonRow').style.display = e.target.checked ? 'none' : '';
+  const hide = e.target.checked ? 'none' : '';
+  document.getElementById('moonRow').style.display = hide;
+  document.getElementById('moonMaxRow').style.display = hide;
   if (window._lastData) render(window._lastData);
 });
-document.getElementById('moonPct').addEventListener('input', e => {
+document.getElementById('moonMin').addEventListener('input', e => {
   const v = parseInt(e.target.value, 10);
-  document.getElementById('moonPctVal').textContent = v === 0 ? 'Off' : `${v}%`;
+  document.getElementById('moonMinVal').textContent = v === 0 ? 'Off' : `${v}%`;
+  // Clamp max to be >= min
+  const maxEl = document.getElementById('moonMax');
+  if (parseInt(maxEl.value,10) < v) { maxEl.value = v; document.getElementById('moonMaxVal').textContent = `${v}%`; }
+  if (window._lastData) render(window._lastData);
+});
+document.getElementById('moonMax').addEventListener('input', e => {
+  const v = parseInt(e.target.value, 10);
+  document.getElementById('moonMaxVal').textContent = `${v}%`;
+  // Clamp min to be <= max
+  const minEl = document.getElementById('moonMin');
+  if (parseInt(minEl.value,10) > v) { minEl.value = v; document.getElementById('moonMinVal').textContent = v===0?'Off':`${v}%`; }
   if (window._lastData) render(window._lastData);
 });
 document.getElementById('skyReq').addEventListener('change', () => {
@@ -429,12 +446,13 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
     // Open-Meteo wind is km/h; convert to mph
     const wsmph = ws ? ws.map(v => v * 0.621371) : null;
     const daylightOnly = document.getElementById('daylightOnly').checked;
-    const moonMin = parseInt(document.getElementById('moonPct').value, 10);
+    const moonLo = parseInt(document.getElementById('moonMin').value, 10);
+    const moonHi = parseInt(document.getElementById('moonMax').value, 10);
     const skyMax  = parseInt(document.getElementById('skyReq').value, 10);
     const goodMoon = i => {
-      if (moonMin === 0) return true;
+      if (moonLo === 0 && moonHi === 100) return true;
       const m = moonCalc(new Date(time[i]).getTime(), lat, lon);
-      return m.illum * 100 >= moonMin && m.alt >= 10;
+      return m.illum * 100 >= moonLo && m.illum * 100 <= moonHi && m.alt >= 10;
     };
     // Build date-string → {rise, set} map from daily arrays
     const daylightMap = {};
@@ -467,7 +485,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       if (tf != null && tf < tmpThr) return false;
       if (wsmph?.[i] != null && wsmph[i] > wndThr) return false;
       if (wc?.[i] != null && wc[i] > skyMax) return false;
-      if (moonMin > 0 && !isDaylight(i) && !goodMoon(i)) return false;
+      if ((moonLo > 0 || moonHi < 100) && !isDaylight(i) && !goodMoon(i)) return false;
       return true;
     };
     const minDur = parseInt(document.getElementById('durThr').value, 10);
@@ -503,7 +521,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       if (nowTf0 != null) dRows += dr('🌡', `${Math.round(nowTf0)}°F`, `≥${tmpThr}°F`);
       if (nowMph0 != null) dRows += dr('💨', `${Math.round(nowMph0)} mph`, `≤${wndThr} mph`);
       if (wc?.[cur] != null) dRows += dr('☁️', skyNow[Math.min(wc[cur],3)]??'—', skyNow[skyMax]??'—');
-      if (moonMin > 0) { const m2=moonCalc(new Date(time[cur]).getTime(),lat,lon); dRows += dr('🌕', `${Math.round(m2.illum*100)}% / ${Math.round(m2.alt)}°`, `≥${moonMin}% / 10°+`); }
+      if (moonLo > 0 || moonHi < 100) { const m2=moonCalc(new Date(time[cur]).getTime(),lat,lon); dRows += dr('🌕', `${Math.round(m2.illum*100)}% / ${Math.round(m2.alt)}°`, `${moonLo}–${moonHi}% / 10°+`); }
       detail = `<table>${thead}<tbody>${dRows}</tbody></table>`;
     } else if (dryAt !== -1) {
       const sameDay = new Date(time[dryAt]).toDateString() === new Date().toDateString();
@@ -520,7 +538,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       if (atTf != null) dRows2 += dr2('🌡', `${Math.round(curTf??atTf)}°F`, `${Math.round(atTf)}°F`);
       if (atMph != null) dRows2 += dr2('💨', `${Math.round(curMph??atMph)} mph`, `${Math.round(atMph)} mph`);
       if (wc?.[dryAt] != null) dRows2 += dr2('☁️', skyNames[Math.min(wc[cur]??3,3)]??'—', skyNames[Math.min(wc[dryAt],3)]??'—');
-      if (moonMin > 0 && !isDaylight(dryAt)) { const md=moonCalc(new Date(time[dryAt]).getTime(),lat,lon); dRows2 += dr2('🌕', '—', `${Math.round(md.illum*100)}% / ${Math.round(md.alt)}°`); }
+      if ((moonLo > 0 || moonHi < 100) && !isDaylight(dryAt)) { const md=moonCalc(new Date(time[dryAt]).getTime(),lat,lon); dRows2 += dr2('🌕', '—', `${Math.round(md.illum*100)}% / ${Math.round(md.alt)}°`); }
       detail = `<table>${thead2}<tbody>${dRows2}</tbody></table>`;
     } else {
       // Find the best hour (lowest RH) and explain why it still fails
@@ -540,7 +558,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       if (wc?.[minI] != null) dRows3 += dr3('☁️', skyNamesB[Math.min(wc[cur]??3,3)]??'—', `${skyNamesB[Math.min(wc[minI],3)]??'—'}  ${wc[minI]>skyMax?X('need ≤'+skyNamesB[skyMax]):OK}`);
       if (btf != null) dRows3 += dr3('🌡', `${Math.round(curTf3??btf)}°F`, `${Math.round(btf)}°F  ${btf<tmpThr?X('need ≥'+tmpThr+'°F'):OK}`);
       if (bmph != null) dRows3 += dr3('💨', `${Math.round(curMph3??bmph)} mph`, `${Math.round(bmph)} mph  ${bmph>wndThr?X('need ≤'+wndThr+' mph'):OK}`);
-      if (moonMin > 0) { const mb=moonCalc(new Date(time[minI]).getTime(),lat,lon); dRows3 += dr3('🌕', '—', `${Math.round(mb.illum*100)}% / ${Math.round(mb.alt)}°  ${mb.illum*100<moonMin?X('need ≥'+moonMin+'%'):OK}`); }
+      if (moonLo > 0 || moonHi < 100) { const mb=moonCalc(new Date(time[minI]).getTime(),lat,lon); const mp=Math.round(mb.illum*100); dRows3 += dr3('🌕', '—', `${mp}% / ${Math.round(mb.alt)}°  ${(mp<moonLo||mp>moonHi)?X(`need ${moonLo}–${moonHi}%`):OK}`); }
       detail = `<table>${thead3}<tbody>${dRows3}</tbody></table>`;
     }
 
@@ -584,7 +602,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
         // Moon indicator for nighttime cells
         const night = !isDaylight(i);
         const moon  = night ? moonCalc(new Date(time[i]).getTime(), lat, lon) : null;
-        const gm    = moon && moon.illum * 100 >= moonMin && moon.alt >= 10;
+        const gm    = moon && moon.illum * 100 >= moonLo && moon.illum * 100 <= moonHi && moon.alt >= 10;
         const moonStr = gm ? `🌕 ${Math.round(moon.illum*100)}% ${Math.round(moon.alt)}°` : '';
         const moonlitCls = gm ? ' moonlit' : '';
         cells += `<div class="hc ${cls}${moonlitCls}${i===cur?' now':''}">
