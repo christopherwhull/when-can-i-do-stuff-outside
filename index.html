@@ -587,6 +587,24 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
     const todayStr  = now2.toDateString();
     const tomorrowStr = new Date(now2.getTime()+86400000).toDateString();
 
+    // Compute acceptable windows per day for the results box
+    const fmtHr = i => { const h=new Date(time[i]).getHours(); return h===0?'12am':h<12?h+'am':h===12?'12pm':(h-12)+'pm'; };
+    let windowRows = '';
+    for (const [dayStr, idxs] of Object.entries(days)) {
+      const okIdxs = idxs.filter(i => isDry(i));
+      if (!okIdxs.length) continue;
+      const wins = [];
+      for (let k=0; k<okIdxs.length; ) {
+        let s=okIdxs[k], e=okIdxs[k];
+        while (k+1<okIdxs.length && okIdxs[k+1]===okIdxs[k]+1) { k++; e=okIdxs[k]; }
+        wins.push(s===e ? fmtHr(s) : `${fmtHr(s)}–${fmtHr(e)}`);
+        k++;
+      }
+      const lbl = dayStr===todayStr?'Today':dayStr===tomorrowStr?'Tomorrow':new Date(dayStr).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+      windowRows += `<tr><td style="color:#fb923c;font-weight:700;padding-right:.6rem;white-space:nowrap">${lbl}</td><td style="color:#fb923c;font-weight:600;white-space:nowrap">${wins.join(', ')}</td></tr>`;
+    }
+    if (windowRows) detail += `<table style="margin-top:.6rem"><tbody>${windowRows}</tbody></table>`;
+
     let strips = '';
     for (const [dayStr, idxs] of Object.entries(days)) {
       const dayLabel = dayStr===todayStr ? 'Today' : dayStr===tomorrowStr ? 'Tomorrow'
