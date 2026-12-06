@@ -74,6 +74,8 @@
   .hc .temp { font-size:.62rem; color:#94a3b8; }
   .hc .rain { font-size:.72rem; font-weight:600; color:#60a5fa; }
   .hc .wind { font-size:.6rem; color:#a78bfa; }
+  .hc .moon { font-size:.6rem; color:#fbbf24; }
+  .hc.moonlit { background:#1c1a0855; border-color:#ca8a04; }
 
   .strip-lbl { font-size:.7rem; text-transform:uppercase; letter-spacing:.07em; color:#64748b; margin-bottom:.4rem; }
   .updated   { font-size:.7rem; color:#334155; margin-top:.6rem; text-align:right; }
@@ -108,6 +110,10 @@
 <div class="thr-row" style="gap:.5rem">
   <input type="checkbox" id="daylightOnly" style="accent-color:#3b82f6;width:1rem;height:1rem;cursor:pointer">
   <label for="daylightOnly" style="cursor:pointer">Daylight hours only</label>
+</div>
+<div class="thr-row" style="gap:.5rem" id="moonRow">
+  <input type="checkbox" id="moonReq" style="accent-color:#fbbf24;width:1rem;height:1rem;cursor:pointer">
+  <label for="moonReq" style="cursor:pointer">🌕 Require moonlight (≥75% full &amp; 30°+ above horizon)</label>
 </div>
 
 <div id="pollBar">
@@ -154,7 +160,12 @@ document.getElementById('wndThr').addEventListener('input', e => {
   document.getElementById('wndThrVal').textContent = e.target.value + ' mph';
   if (window._lastData) render(window._lastData);
 });
-document.getElementById('daylightOnly').addEventListener('change', () => {
+document.getElementById('daylightOnly').addEventListener('change', e => {
+  // Moon option only makes sense when not limiting to daylight
+  document.getElementById('moonRow').style.display = e.target.checked ? 'none' : '';
+  if (window._lastData) render(window._lastData);
+});
+document.getElementById('moonReq').addEventListener('change', () => {
   if (window._lastData) render(window._lastData);
 });
 
@@ -273,7 +284,7 @@ async function fetchAndRender() {
     const rh = fj.hourly?.relative_humidity_2m || fj.hourly?.relativehumidity_2m;
     if (!rh) { setOut('<p style="color:#f87171">No humidity data in forecast response</p>'); stopMonitor(); return; }
 
-    window._lastData = { h: fj.hourly, rh, name,
+    window._lastData = { h: fj.hourly, rh, name, lat, lon,
       ws: fj.hourly?.windspeed_10m, wd: fj.hourly?.winddirection_10m,
       sunrise: fj.daily?.sunrise, sunset: fj.daily?.sunset };
     const dry = render(window._lastData);
@@ -292,8 +303,38 @@ async function fetchAndRender() {
   }
 }
 
+// ── Moon position & phase ─────────────────────────────────────────────────
+function moonCalc(dateMs, lat, lon) {
+  const R = Math.PI / 180;
+  const D = dateMs / 86400000 + 2440587.5 - 2451545.0; // days from J2000
+  // Moon ecliptic coords (low-precision, ~1°)
+  const L  = (218.316 + 13.176396 * D) % 360;
+  const M  = (134.963 + 13.064993 * D) % 360;
+  const F  = (93.272  + 13.229350 * D) % 360;
+  const lam = L + 6.289 * Math.sin(M * R);
+  const beta = 5.128 * Math.sin(F * R);
+  const eps = 23.439;
+  // Equatorial coords
+  const sinDec = Math.sin(beta*R)*Math.cos(eps*R) + Math.cos(beta*R)*Math.sin(eps*R)*Math.sin(lam*R);
+  const dec = Math.asin(sinDec);
+  const ra  = Math.atan2(Math.sin(lam*R)*Math.cos(eps*R) - Math.tan(beta*R)*Math.sin(eps*R), Math.cos(lam*R));
+  // Local sidereal time → hour angle
+  const GMST = (280.46061837 + 360.98564736629 * D) % 360;
+  const H = (GMST + lon) * R - ra;
+  // Altitude
+  const alt = Math.asin(Math.sin(lat*R)*sinDec + Math.cos(lat*R)*Math.cos(dec)*Math.cos(H)) / R;
+  // Illumination fraction via sun elongation
+  const Ds = dateMs / 86400000 + 2440587.5 - 2451545.0;
+  const sunL = (280.460 + 0.9856474 * Ds) * R;
+  const sunM = (357.528 + 0.9856003 * Ds) * R;
+  const sunLam = sunL + (1.915 * Math.sin(sunM) + 0.020 * Math.sin(2*sunM)) * R;
+  const pa = Math.acos(Math.cos(beta*R) * Math.cos(lam*R - sunLam));
+  const illum = (1 - Math.cos(pa)) / 2;
+  return { alt, illum }; // alt in degrees, illum 0–1
+}
+
 // ── Render (returns true if currently dry) ────────────────────────────────
-function render({ h, rh, name, ws, wd, sunrise, sunset }) {
+function render({ h, rh, name, lat, lon, ws, wd, sunrise, sunset }) {
   try {
     const thr    = parseInt(document.getElementById('thr').value, 10);
     const tmpThr = parseInt(document.getElementById('tmpThr').value, 10);
@@ -307,6 +348,11 @@ function render({ h, rh, name, ws, wd, sunrise, sunset }) {
     // Open-Meteo wind is km/h; convert to mph
     const wsmph = ws ? ws.map(v => v * 0.621371) : null;
     const daylightOnly = document.getElementById('daylightOnly').checked;
+    const moonReq = document.getElementById('moonReq').checked;
+    const goodMoon = i => {
+      const m = moonCalc(new Date(time[i]).getTime(), lat, lon);
+      return m.illum >= 0.75 && m.alt >= 30;
+    };
     // Build date-string → {rise, set} map from daily arrays
     const daylightMap = {};
     if (sunrise && sunset) {
@@ -337,6 +383,7 @@ function render({ h, rh, name, ws, wd, sunrise, sunset }) {
       const tf = tempF(i);
       if (tf != null && tf < tmpThr) return false;
       if (wsmph?.[i] != null && wsmph[i] > wndThr) return false;
+      if (moonReq && !isDaylight(i) && !goodMoon(i)) return false;
       return true;
     };
     const dryNow = isDry(cur);
@@ -410,13 +457,20 @@ function render({ h, rh, name, ws, wd, sunrise, sunset }) {
         const dirs = ['N','NE','E','SE','S','SW','W','NW'];
         const dirStr = wd?.[i] != null ? dirs[Math.round(wd[i]/45)%8] : '';
         const windStr = mph != null ? `${mph}mph ${dirStr}` : '';
-        cells += `<div class="hc ${cls}${i===cur?' now':''}">
+        // Moon indicator for nighttime cells
+        const night = !isDaylight(i);
+        const moon  = night ? moonCalc(new Date(time[i]).getTime(), lat, lon) : null;
+        const gm    = moon && moon.illum >= 0.75 && moon.alt >= 30;
+        const moonStr = gm ? `🌕 ${Math.round(moon.illum*100)}% ${Math.round(moon.alt)}°` : '';
+        const moonlitCls = gm ? ' moonlit' : '';
+        cells += `<div class="hc ${cls}${moonlitCls}${i===cur?' now':''}">
           <span class="ht">${i===cur?'Now':lbl}</span>
           <span class="hi">${ico}</span>
           <span class="hr" style="color:${rc}">${r}%</span>
           ${pp?.[i]!=null?`<span class="rain">${pp[i]}% rain</span>`:''}
           <span class="temp">${tStr}</span>
           ${windStr?`<span class="wind">${windStr}</span>`:''}
+          ${moonStr?`<span class="moon">${moonStr}</span>`:''}
         </div>`;
       }
       strips += `<div class="strip-lbl">${dayLabel}</div><div class="rh-row">${cells}</div>`;
