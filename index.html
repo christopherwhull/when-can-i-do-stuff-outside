@@ -712,9 +712,25 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
         let s=okIdxs[k], e=okIdxs[k];
         while (k+1<okIdxs.length && okIdxs[k+1]===okIdxs[k]+1) { k++; e=okIdxs[k]; }
         const tS = new Date(time[s]).toISOString();
-        const tE = new Date(new Date(time[e]).getTime()+3600000).toISOString(); // end = last hour + 1h
+        const tE = new Date(new Date(time[e]).getTime()+3600000).toISOString();
         const lbl2 = s===e ? fmtHr(s) : `${fmtHr(s)}–${fmtHr(e)}`;
-        winSpans.push(`<span class="win-link" data-start="${tS}" data-end="${tE}" data-loc="${name}" data-fetched="${now2.toISOString()}" title="Add to calendar / set alarm">${lbl2}</span>`);
+        // Build forecast summary for this window
+        const winIdxs = okIdxs.slice(okIdxs.indexOf(s), okIdxs.indexOf(e)+1);
+        const rhVals  = winIdxs.map(i => rh[i]).filter(v => v!=null);
+        const tfVals  = winIdxs.map(i => tempF(i)).filter(v => v!=null);
+        const mphVals = winIdxs.map(i => wsmph?.[i]).filter(v => v!=null);
+        const ppVals  = winIdxs.map(i => pp?.[i]).filter(v => v!=null);
+        const skyNames4 = ['Clear','Mainly Clear','Partly Cloudy','Overcast'];
+        const wcVals  = winIdxs.map(i => wc?.[i]).filter(v => v!=null);
+        const skyStr  = wcVals.length ? skyNames4[Math.min(Math.round(wcVals.reduce((a,b)=>a+b,0)/wcVals.length),3)] : '';
+        const fcastLines = [];
+        if (rhVals.length)  fcastLines.push(`Humidity: ${Math.min(...rhVals)}–${Math.max(...rhVals)}%`);
+        if (tfVals.length)  fcastLines.push(`Feels like: ${Math.round(Math.min(...tfVals))}–${Math.round(Math.max(...tfVals))}°F`);
+        if (mphVals.length) fcastLines.push(`Wind: up to ${Math.round(Math.max(...mphVals))} mph`);
+        if (ppVals.length)  fcastLines.push(`Rain chance: ${Math.round(Math.max(...ppVals))}%`);
+        if (skyStr)         fcastLines.push(`Sky: ${skyStr}`);
+        const fcastAttr = encodeURIComponent(fcastLines.join('|'));
+        winSpans.push(`<span class="win-link" data-start="${tS}" data-end="${tE}" data-loc="${name}" data-fetched="${now2.toISOString()}" data-fcast="${fcastAttr}" title="Add to calendar / set alarm">${lbl2}</span>`);
         k++;
       }
       const lbl = dayStr===todayStr?'Today':dayStr===tomorrowStr?'Tomorrow':new Date(dayStr).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
@@ -851,7 +867,7 @@ function icsDate(iso) {
   return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
 }
 
-function downloadICS(start, end, loc, fetched) {
+function downloadICS(start, end, loc, fetched, fcastEncoded) {
   const uid = `outside-${Date.now()}@whencanigoout`;
   const now = icsDate(new Date().toISOString());
   const summary = `🌤 Outside Time — ${loc}`;
@@ -859,10 +875,12 @@ function downloadICS(start, end, loc, fetched) {
   const endD   = new Date(end);
   const fmtDT  = d => d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}) + ' ' + d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
   const fetchedStr = fetched ? new Date(fetched).toLocaleString() : 'unknown';
+  const fcastLines = fcastEncoded ? decodeURIComponent(fcastEncoded).split('|') : [];
   const desc = [
     `Comfortable outdoor window: ${fmtDT(startD)} – ${fmtDT(endD)}`,
     `Location: ${loc}`,
     ``,
+    ...(fcastLines.length ? ['Forecast conditions:', ...fcastLines.map(l => `  ${l}`), ``] : []),
     `Forecast fetched: ${fetchedStr}`,
     `Forecast source: Open-Meteo (https://open-meteo.com)`,
     ``,
@@ -900,7 +918,7 @@ function downloadICS(start, end, loc, fetched) {
 document.addEventListener('click', e => {
   const el = e.target.closest('.win-link');
   if (!el) return;
-  downloadICS(el.dataset.start, el.dataset.end, el.dataset.loc, el.dataset.fetched);
+  downloadICS(el.dataset.start, el.dataset.end, el.dataset.loc, el.dataset.fetched, el.dataset.fcast);
 });
 </script>
 </body>
