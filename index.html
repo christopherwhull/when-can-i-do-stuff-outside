@@ -410,7 +410,10 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
     };
     const dryNow = isDry(cur);
 
-    // Find first dry window across all 3 days
+    // Count how many distinct days the forecast covers from now
+    const forecastDays = new Set(time.slice(cur).map(t => new Date(t).toDateString())).size;
+
+    // Find first comfortable window across all forecast days
     let dryAt = -1;
     for (let i=cur; i<time.length; i++) if (isDry(i)) { dryAt=i; break; }
 
@@ -433,7 +436,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       // Find the best hour (lowest RH) and explain why it still fails
       let minRH=999, minI=cur;
       for (let i=cur;i<time.length;i++) if(rh[i]<minRH){minRH=rh[i];minI=i;}
-      headline = `No comfortable hours in the next 3 days`;
+      headline = `No comfortable hours in the next ${forecastDays} day${forecastDays!==1?'s':''}`;
       // Build a plain-English reason why the best hour still fails
       const reasons = [];
       if (minRH > thr) reasons.push(`RH ${minRH}% (need ≤${thr}%)`);
