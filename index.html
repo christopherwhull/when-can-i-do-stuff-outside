@@ -714,7 +714,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
         const tS = new Date(time[s]).toISOString();
         const tE = new Date(new Date(time[e]).getTime()+3600000).toISOString(); // end = last hour + 1h
         const lbl2 = s===e ? fmtHr(s) : `${fmtHr(s)}–${fmtHr(e)}`;
-        winSpans.push(`<span class="win-link" data-start="${tS}" data-end="${tE}" data-loc="${name}" title="Add to calendar / set alarm">${lbl2}</span>`);
+        winSpans.push(`<span class="win-link" data-start="${tS}" data-end="${tE}" data-loc="${name}" data-fetched="${now2.toISOString()}" title="Add to calendar / set alarm">${lbl2}</span>`);
         k++;
       }
       const lbl = dayStr===todayStr?'Today':dayStr===tomorrowStr?'Tomorrow':new Date(dayStr).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
@@ -851,10 +851,24 @@ function icsDate(iso) {
   return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
 }
 
-function downloadICS(start, end, loc) {
+function downloadICS(start, end, loc, fetched) {
   const uid = `outside-${Date.now()}@whencanigoout`;
   const now = icsDate(new Date().toISOString());
   const summary = `🌤 Outside Time — ${loc}`;
+  const startD = new Date(start);
+  const endD   = new Date(end);
+  const fmtDT  = d => d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}) + ' ' + d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+  const fetchedStr = fetched ? new Date(fetched).toLocaleString() : 'unknown';
+  const desc = [
+    `Comfortable outdoor window: ${fmtDT(startD)} – ${fmtDT(endD)}`,
+    `Location: ${loc}`,
+    ``,
+    `Forecast fetched: ${fetchedStr}`,
+    `Forecast source: Open-Meteo (https://open-meteo.com)`,
+    ``,
+    `App: https://christopherwhull.github.io/when-can-i-do-stuff-outside/`,
+    `Project: https://github.com/christopherwhull/when-can-i-do-stuff-outside`,
+  ].join('\\n');
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -865,6 +879,8 @@ function downloadICS(start, end, loc) {
     `DTSTART:${icsDate(start)}`,
     `DTEND:${icsDate(end)}`,
     `SUMMARY:${summary}`,
+    `DESCRIPTION:${desc}`,
+    `URL:https://christopherwhull.github.io/when-can-i-do-stuff-outside/`,
     'BEGIN:VALARM',
     'TRIGGER:-PT15M',
     'ACTION:DISPLAY',
@@ -884,7 +900,7 @@ function downloadICS(start, end, loc) {
 document.addEventListener('click', e => {
   const el = e.target.closest('.win-link');
   if (!el) return;
-  downloadICS(el.dataset.start, el.dataset.end, el.dataset.loc);
+  downloadICS(el.dataset.start, el.dataset.end, el.dataset.loc, el.dataset.fetched);
 });
 </script>
 </body>
