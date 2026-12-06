@@ -72,6 +72,12 @@
 - Sidebar is now `flex-direction: column`
 - GitHub repo link with Octocat icon pinned to the bottom via `margin-top: auto`
 
+### ICS calendar events (clickable time windows)
+- Acceptable time windows in the Results Box are now clickable links
+- Clicking a window downloads a `.ics` file with a 15-minute VALARM reminder
+- Event body includes: forecast conditions (humidity, temperature, feels-like, wind, precipitation chance, sky), forecast fetch time, sunrise/sunset, moon phase, moonrise/moonset, Open-Meteo credit, app link, project link
+- Rain vs. snow detection using WMO weather codes + temperature fallback (< 32°F)
+
 ### Phone mode (≤700px)
 - Body switches to vertical stack (controls top, forecast below)
 - Six sliders arranged in a **2-column grid** as Row 1
