@@ -29,6 +29,22 @@
 
   .det { font-size:.73rem; color:#64748b; margin-bottom:.7rem; min-height:1rem; }
 
+  /* Location autocomplete */
+  .city-wrap { position:relative; flex:1; }
+  .city-wrap input[type=text] { width:100%; box-sizing:border-box; }
+  #cityDrop {
+    display:none; position:absolute; top:100%; left:0; right:0; z-index:100;
+    background:#1e293b; border:1px solid #3b82f6; border-top:none; border-radius:0 0 .4rem .4rem;
+    overflow:hidden; margin-top:-1px;
+  }
+  #cityDrop.open { display:block; }
+  #cityDrop li {
+    list-style:none; padding:.45rem .8rem; font-size:.88rem; color:#e2e8f0; cursor:pointer;
+    border-bottom:1px solid #334155;
+  }
+  #cityDrop li:last-child { border-bottom:none; }
+  #cityDrop li:hover, #cityDrop li.active { background:#2d4a7a; }
+
   .thr-row { display:flex; align-items:center; gap:.6rem; margin-bottom:1rem; font-size:.82rem; color:#94a3b8; }
   .thr-row input[type=range] { flex:1; accent-color:#3b82f6; }
   .thr-row span  { color:#f1f5f9; font-weight:600; min-width:2.5rem; text-align:right; }
@@ -115,7 +131,10 @@
 <p class="sub">Monitors hourly conditions — keeps checking until it's comfortable outside</p>
 
 <div class="row">
-  <input type="text" id="city" placeholder="City name…" autocomplete="off" />
+  <div class="city-wrap">
+    <input type="text" id="city" placeholder="City name…" autocomplete="off" />
+    <ul id="cityDrop"></ul>
+  </div>
   <button type="button" id="btn">Check</button>
   <button type="button" id="stopBtn">Stop</button>
 </div>
@@ -196,9 +215,63 @@ document.getElementById('btn').addEventListener('click', () => {
   startMonitor();
 });
 document.getElementById('stopBtn').addEventListener('click', () => stopMonitor());
-document.getElementById('city').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { e.preventDefault(); stopMonitor(); startMonitor(); }
-});
+// ── Location autocomplete ──────────────────────────────────────────────────
+(function() {
+  const inp  = document.getElementById('city');
+  const drop = document.getElementById('cityDrop');
+  let results = [], active = -1, debounce = null, _lat = null, _lon = null;
+
+  function closeDrop() { drop.classList.remove('open'); active = -1; }
+
+  function renderDrop(items) {
+    results = items;
+    active = -1;
+    drop.innerHTML = items.map((r,i) =>
+      `<li data-i="${i}">${r.name}${r.admin1?', '+r.admin1:''}${r.country_code?', '+r.country_code:''}</li>`
+    ).join('');
+    drop.classList.toggle('open', items.length > 0);
+  }
+
+  function pick(i) {
+    const r = results[i];
+    if (!r) return;
+    inp.value = [r.name, r.admin1, r.country].filter(Boolean).join(', ');
+    _lat = r.latitude; _lon = r.longitude;
+    closeDrop();
+    stopMonitor(); startMonitor();
+  }
+
+  inp.addEventListener('input', () => {
+    clearTimeout(debounce);
+    _lat = _lon = null;
+    const q = inp.value.trim();
+    if (q.length < 2) { closeDrop(); return; }
+    debounce = setTimeout(async () => {
+      try {
+        const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`);
+        const j = await res.json();
+        renderDrop(j.results || []);
+      } catch { closeDrop(); }
+    }, 250);
+  });
+
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active+1, results.length-1); [...drop.querySelectorAll('li')].forEach((el,i)=>el.classList.toggle('active',i===active)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active-1, -1); [...drop.querySelectorAll('li')].forEach((el,i)=>el.classList.toggle('active',i===active)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (active >= 0) { pick(active); } else { closeDrop(); stopMonitor(); startMonitor(); } }
+    else if (e.key === 'Escape') closeDrop();
+  });
+
+  drop.addEventListener('mousedown', e => {
+    const li = e.target.closest('li');
+    if (li) { e.preventDefault(); pick(+li.dataset.i); }
+  });
+
+  document.addEventListener('click', e => { if (!e.target.closest('.city-wrap')) closeDrop(); });
+
+  // Expose picked coords so startMonitor can use them
+  window._pickedCoords = () => _lat != null ? {lat:_lat, lon:_lon} : null;
+})();
 document.getElementById('thr').addEventListener('input', e => {
   document.getElementById('thrVal').textContent = e.target.value + '%';
   if (window._lastData) render(window._lastData);
@@ -333,8 +406,11 @@ async function fetchAndRender() {
     // geocode
     let lat, lon, name;
     const coords = raw.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
+    const picked = window._pickedCoords?.();
     if (coords) {
       lat = +coords[1]; lon = +coords[2]; name = raw;
+    } else if (picked) {
+      lat = picked.lat; lon = picked.lon; name = raw;
     } else {
       const gr  = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(raw)}&count=1&language=en&format=json`);
       const gj  = await gr.json();
