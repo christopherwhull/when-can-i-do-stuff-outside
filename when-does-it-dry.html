@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>When Can I Do Stuff Outside?</title>
+<style>
+  body { font-family: sans-serif; background:#0f172a; color:#e2e8f0; padding:1.5rem; max-width:580px; margin:0 auto; }
+  h1   { font-size:1.3rem; color:#f8fafc; margin-bottom:.3rem; }
+  .sub { font-size:.82rem; color:#64748b; margin-bottom:1.2rem; }
+
+  .row { display:flex; gap:.4rem; margin-bottom:.4rem; }
+  input[type=text] {
+    flex:1; background:#1e293b; border:1px solid #334155; border-radius:.4rem;
+    padding:.55rem .8rem; color:#f1f5f9; font-size:.95rem; outline:none;
+  }
+  input[type=text]:focus { border-color:#3b82f6; }
+  button {
+    background:#3b82f6; color:#fff; border:none; border-radius:.4rem;
+    padding:.55rem 1rem; font-size:.9rem; font-weight:600; cursor:pointer;
+  }
+  button:disabled { background:#334155; cursor:not-allowed; }
+  #stopBtn { background:#7f1d1d; display:none; }
+  #stopBtn.on { display:inline-block; }
+  #stopBtn:hover { background:#991b1b; }
+
+  .det { font-size:.73rem; color:#64748b; margin-bottom:.7rem; min-height:1rem; }
+
+  .thr-row { display:flex; align-items:center; gap:.6rem; margin-bottom:1rem; font-size:.82rem; color:#94a3b8; }
+  .thr-row input { flex:1; accent-color:#3b82f6; }
+  .thr-row span  { color:#f1f5f9; font-weight:600; min-width:2.5rem; text-align:right; }
+
+  /* polling status bar */
+  #pollBar {
+    display:none; background:#1e293b; border:1px solid #334155; border-radius:.4rem;
+    padding:.5rem .8rem; margin-bottom:.8rem; font-size:.78rem; color:#64748b;
+    display:flex; align-items:center; gap:.6rem;
+  }
+  #pollBar.on { display:flex; }
+  .pulse {
+    width:.55rem; height:.55rem; border-radius:50%; background:#3b82f6; flex-shrink:0;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .pulse.dry { background:#22c55e; animation:none; }
+  @keyframes pulse { 0%,100%{opacity:.3} 50%{opacity:1} }
+  #pollMsg { flex:1; }
+  #countdown { font-variant-numeric:tabular-nums; }
+
+  #out { margin-top:.4rem; }
+
+  .hero {
+    background:#1e3a5f; border-radius:.7rem; padding:1.2rem 1.4rem; margin-bottom:.9rem;
+  }
+  .hero.comfort { background:#052e16; border:1px solid #15803d; }
+  .hero .place { font-size:.68rem; text-transform:uppercase; letter-spacing:.07em; color:#60a5fa; margin-bottom:.3rem; }
+  .hero.comfort .place { color:#4ade80; }
+  .hero .ans   { font-size:1.35rem; font-weight:700; color:#f8fafc; line-height:1.3; }
+  .hero .det   { font-size:.8rem; color:#93c5fd; margin-top:.3rem; }
+  .hero.comfort .det { color:#86efac; }
+
+  .rh-row { display:flex; gap:.35rem; overflow-x:auto; padding-bottom:.3rem; }
+  .hc {
+    display:flex; flex-direction:column; align-items:center; gap:.2rem;
+    min-width:48px; padding:.4rem .5rem; border-radius:.45rem;
+    background:#1e293b; border:1px solid #334155; flex-shrink:0;
+  }
+  .hc.dry  { background:#052e1655; border-color:#15803d; }
+  .hc.damp { background:#1c0a0055; border-color:#92400e; }
+  .hc.wet  { background:#0f172a;   border-color:#1e3a8a; }
+  .hc.now  { border-color:#3b82f6 !important; border-width:2px; }
+  .hc .ht   { font-size:.62rem; color:#64748b; }
+  .hc .hi   { font-size:.9rem; }
+  .hc .hr   { font-size:.8rem; font-weight:600; }
+  .hc .temp { font-size:.62rem; color:#94a3b8; }
+  .hc .rain { font-size:.72rem; font-weight:600; color:#60a5fa; }
+  .hc .wind { font-size:.6rem; color:#a78bfa; }
+
+  .strip-lbl { font-size:.7rem; text-transform:uppercase; letter-spacing:.07em; color:#64748b; margin-bottom:.4rem; }
+  .updated   { font-size:.7rem; color:#334155; margin-top:.6rem; text-align:right; }
+</style>
+</head>
+<body>
+<h1>🌤 When Can I Do Stuff Outside?</h1>
+<p class="sub">Monitors hourly conditions — keeps checking until it's comfortable outside</p>
+
+<div class="row">
+  <input type="text" id="city" placeholder="City name…" autocomplete="off" />
+  <button type="button" id="btn">Check</button>
+  <button type="button" id="stopBtn">Stop</button>
+</div>
+<div class="det" id="det"></div>
+
+<div class="thr-row">
+  <label>Comfortable when RH ≤</label>
+  <input type="range" id="thr" min="45" max="80" value="65" step="5">
+  <span id="thrVal">65%</span>
+</div>
+<div class="thr-row">
+  <label>Temp ≥</label>
+  <input type="range" id="tmpThr" min="0" max="90" value="50" step="1">
+  <span id="tmpThrVal">50°F</span>
+</div>
+<div class="thr-row">
+  <label>Wind ≤</label>
+  <input type="range" id="wndThr" min="0" max="40" value="20" step="1">
+  <span id="wndThrVal">20 mph</span>
+</div>
+<div class="thr-row" style="gap:.5rem">
+  <input type="checkbox" id="daylightOnly" style="accent-color:#3b82f6;width:1rem;height:1rem;cursor:pointer">
+  <label for="daylightOnly" style="cursor:pointer">Daylight hours only</label>
+</div>
+
+<div id="pollBar">
+  <div class="pulse" id="pulseEl"></div>
+  <span id="pollMsg">Monitoring…</span>
+  <span id="countdown"></span>
+</div>
+
+<div id="out"></div>
+
+<script>
+'use strict';
+
+const POLL_MS   = 15 * 60 * 1000;   // re-fetch every 15 min
+const TICK_MS   = 1000;              // countdown tick
+
+let pollTimer    = null;
+let countTimer   = null;
+let nextFetchAt  = null;
+let monitoring   = false;
+let lastCity     = '';
+
+function setDet(html) { document.getElementById('det').innerHTML = html; }
+function setOut(html) { document.getElementById('out').innerHTML = html; }
+
+// ── Wire up ───────────────────────────────────────────────────────────────
+document.getElementById('btn').addEventListener('click', () => {
+  stopMonitor();
+  startMonitor();
+});
+document.getElementById('stopBtn').addEventListener('click', () => stopMonitor());
+document.getElementById('city').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); stopMonitor(); startMonitor(); }
+});
+document.getElementById('thr').addEventListener('input', e => {
+  document.getElementById('thrVal').textContent = e.target.value + '%';
+  if (window._lastData) render(window._lastData);
+});
+document.getElementById('tmpThr').addEventListener('input', e => {
+  document.getElementById('tmpThrVal').textContent = e.target.value + '°F';
+  if (window._lastData) render(window._lastData);
+});
+document.getElementById('wndThr').addEventListener('input', e => {
+  document.getElementById('wndThrVal').textContent = e.target.value + ' mph';
+  if (window._lastData) render(window._lastData);
+});
+document.getElementById('daylightOnly').addEventListener('change', () => {
+  if (window._lastData) render(window._lastData);
+});
+
+// ── Auto-detect location then start ──────────────────────────────────────
+setOut('<p style="color:#64748b">Detecting location…</p>');
+fetch('https://ipinfo.io/json')
+  .then(r => r.json())
+  .then(j => {
+    if (j.city) {
+      const city = [j.city, j.region, j.country].filter(Boolean).join(', ');
+      document.getElementById('city').value = city;
+      setDet(`✓ Detected: ${city} — edit if wrong`);
+    } else {
+      setDet('Could not detect location — enter city above');
+    }
+    setOut('');
+    startMonitor();
+  })
+  .catch(() => {
+    setDet('Location detection failed — enter city above');
+    setOut('');
+  });
+
+// ── Monitor loop ──────────────────────────────────────────────────────────
+function startMonitor() {
+  const city = document.getElementById('city').value.trim();
+  if (!city) { setOut('<p style="color:#f59e0b">Enter a city name first</p>'); return; }
+
+  lastCity    = city;
+  monitoring  = true;
+  document.getElementById('btn').disabled = true;
+  document.getElementById('stopBtn').classList.add('on');
+  showPollBar('Fetching forecast…', false);
+  fetchAndRender();
+}
+
+function stopMonitor() {
+  monitoring = false;
+  clearTimeout(pollTimer);
+  clearInterval(countTimer);
+  pollTimer = countTimer = nextFetchAt = null;
+  document.getElementById('btn').disabled = false;
+  document.getElementById('stopBtn').classList.remove('on');
+  document.getElementById('pollBar').classList.remove('on');
+}
+
+function scheduleNext(alreadyDry) {
+  if (!monitoring) return;
+
+  if (alreadyDry) {
+    // It's dry now — stop polling, show success state
+    stopMonitor();
+    showPollBar('✓ Conditions are comfortable — monitoring stopped', true);
+    document.getElementById('pollBar').classList.add('on');
+    document.getElementById('pulseEl').classList.add('dry');
+    return;
+  }
+
+  nextFetchAt = Date.now() + POLL_MS;
+  clearInterval(countTimer);
+  countTimer = setInterval(updateCountdown, TICK_MS);
+  updateCountdown();
+
+  pollTimer = setTimeout(() => {
+    if (!monitoring) return;
+    showPollBar('Refreshing forecast…', false);
+    fetchAndRender();
+  }, POLL_MS);
+}
+
+function updateCountdown() {
+  if (!nextFetchAt) return;
+  const ms   = Math.max(0, nextFetchAt - Date.now());
+  const mins = Math.floor(ms / 60000);
+  const secs = Math.floor((ms % 60000) / 1000);
+  document.getElementById('countdown').textContent =
+    `next check ${mins}:${secs.toString().padStart(2,'0')}`;
+}
+
+function showPollBar(msg, done) {
+  const bar = document.getElementById('pollBar');
+  bar.classList.add('on');
+  document.getElementById('pollMsg').textContent = msg;
+  document.getElementById('countdown').textContent = '';
+  document.getElementById('pulseEl').classList.toggle('dry', done);
+}
+
+// ── Fetch ─────────────────────────────────────────────────────────────────
+async function fetchAndRender() {
+  const raw = lastCity;
+  try {
+    // geocode
+    let lat, lon, name;
+    const coords = raw.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
+    if (coords) {
+      lat = +coords[1]; lon = +coords[2]; name = raw;
+    } else {
+      const gr  = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(raw)}&count=1&language=en&format=json`);
+      const gj  = await gr.json();
+      if (!gj.results?.length) {
+        setOut(`<p style="color:#f87171">No location found for "${raw}"</p>`);
+        stopMonitor(); return;
+      }
+      lat  = gj.results[0].latitude;
+      lon  = gj.results[0].longitude;
+      name = [gj.results[0].name, gj.results[0].admin1, gj.results[0].country_code].filter(Boolean).join(', ');
+    }
+
+    // forecast
+    const fr = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+      `&hourly=relative_humidity_2m,relativehumidity_2m,temperature_2m,apparent_temperature,precipitation,precipitation_probability,windspeed_10m,winddirection_10m` +
+      `&daily=sunrise,sunset&timezone=auto&forecast_days=10`
+    );
+    const fj = await fr.json();
+    const rh = fj.hourly?.relative_humidity_2m || fj.hourly?.relativehumidity_2m;
+    if (!rh) { setOut('<p style="color:#f87171">No humidity data in forecast response</p>'); stopMonitor(); return; }
+
+    window._lastData = { h: fj.hourly, rh, name,
+      ws: fj.hourly?.windspeed_10m, wd: fj.hourly?.winddirection_10m,
+      sunrise: fj.daily?.sunrise, sunset: fj.daily?.sunset };
+    const dry = render(window._lastData);
+    scheduleNext(dry);
+
+  } catch(e) {
+    setOut(`<p style="color:#f87171">Error: ${e.message}</p>`);
+    // retry in 2 min on network error
+    if (monitoring) {
+      nextFetchAt = Date.now() + 2*60*1000;
+      clearInterval(countTimer);
+      countTimer = setInterval(updateCountdown, TICK_MS);
+      showPollBar('Network error — retrying…', false);
+      pollTimer = setTimeout(() => { if(monitoring) fetchAndRender(); }, 2*60*1000);
+    }
+  }
+}
+
+// ── Render (returns true if currently dry) ────────────────────────────────
+function render({ h, rh, name, ws, wd, sunrise, sunset }) {
+  try {
+    const thr    = parseInt(document.getElementById('thr').value, 10);
+    const tmpThr = parseInt(document.getElementById('tmpThr').value, 10);
+    const wndThr = parseInt(document.getElementById('wndThr').value, 10);
+    const time = h.time;
+    const pr   = h.precipitation;
+    const pp   = h.precipitation_probability;
+    const tmp  = h.temperature_2m;
+    const feel = h.apparent_temperature;
+
+    // Open-Meteo wind is km/h; convert to mph
+    const wsmph = ws ? ws.map(v => v * 0.621371) : null;
+    const daylightOnly = document.getElementById('daylightOnly').checked;
+    // Build date-string → {rise, set} map from daily arrays
+    const daylightMap = {};
+    if (sunrise && sunset) {
+      for (let d=0; d<sunrise.length; d++) {
+        const key2 = new Date(sunrise[d]).toDateString();
+        daylightMap[key2] = { rise: new Date(sunrise[d]), set: new Date(sunset[d]) };
+      }
+    }
+    const isDaylight = i => {
+      if (!daylightOnly) return true;
+      const t = new Date(time[i]);
+      const dl = daylightMap[t.toDateString()];
+      if (!dl) return true; // no data, don't hide
+      return t >= dl.rise && t <= dl.set;
+    };
+
+    const key = d => d.getFullYear()*1e6+(d.getMonth()+1)*1e4+d.getDate()*100+d.getHours();
+    const nk  = key(new Date());
+    let cur = 0;
+    for (let i=0;i<time.length;i++) if (key(new Date(time[i]))<=nk) cur=i;
+
+    const isRain = i => (pr?.[i]??0)>0.1 || (pp?.[i]??0)>40;
+    const tempF  = i => { const c = feel?.[i] ?? tmp?.[i]; return c != null ? c*9/5+32 : null; };
+    const isDry  = i => {
+      if (!isDaylight(i)) return false;
+      if (rh[i] > thr) return false;
+      if (isRain(i)) return false;
+      const tf = tempF(i);
+      if (tf != null && tf < tmpThr) return false;
+      if (wsmph?.[i] != null && wsmph[i] > wndThr) return false;
+      return true;
+    };
+    const dryNow = isDry(cur);
+
+    // Find first dry window across all 3 days
+    let dryAt = -1;
+    for (let i=cur; i<time.length; i++) if (isDry(i)) { dryAt=i; break; }
+
+    // Headline
+    let headline, detail, heroClass='';
+    if (dryNow) {
+      let endsAt=-1;
+      for (let i=cur+1;i<time.length;i++) if(!isDry(i)){endsAt=i;break;}
+      heroClass = 'comfort';
+      headline  = endsAt===-1 ? "✓ It's comfortable right now"
+                               : `✓ Comfortable now — may get damp around ${fmtFull(time[endsAt])}`;
+      detail    = `RH ${rh[cur]}% (threshold ${thr}%)`;
+    } else if (dryAt !== -1) {
+      const sameDay = new Date(time[dryAt]).toDateString() === new Date().toDateString();
+      headline = sameDay
+        ? `Air dries out today around ${fmt(time[dryAt])}`
+        : `Air dries out ${fmtFull(time[dryAt])}`;
+      detail = `RH ${rh[cur]}% now → ${rh[dryAt]}% at ${fmtFull(time[dryAt])}`;
+    } else {
+      // Find the best hour (lowest RH) and explain why it still fails
+      let minRH=999, minI=cur;
+      for (let i=cur;i<time.length;i++) if(rh[i]<minRH){minRH=rh[i];minI=i;}
+      headline = `No comfortable hours in the next 3 days`;
+      // Build a plain-English reason why the best hour still fails
+      const reasons = [];
+      if (minRH > thr) reasons.push(`RH ${minRH}% (need ≤${thr}%)`);
+      if (isRain(minI)) reasons.push('rain expected');
+      const btf = tempF(minI);
+      if (btf != null && btf < tmpThr) reasons.push(`${Math.round(btf)}°F (need ≥${tmpThr}°F)`);
+      if (wsmph?.[minI] != null && wsmph[minI] > wndThr) reasons.push(`${Math.round(wsmph[minI])}mph wind (need ≤${wndThr}mph)`);
+      detail = `Best hour ${fmtFull(time[minI])}: ${reasons.join(' · ')}`;
+    }
+
+    // Build day groups
+    const days = {};
+    for (let i=cur;i<time.length;i++) {
+      const d = new Date(time[i]).toDateString();
+      if (!days[d]) days[d] = [];
+      days[d].push(i);
+    }
+
+    const now2 = new Date();
+    const todayStr  = now2.toDateString();
+    const tomorrowStr = new Date(now2.getTime()+86400000).toDateString();
+
+    let strips = '';
+    for (const [dayStr, idxs] of Object.entries(days)) {
+      const dayLabel = dayStr===todayStr ? 'Today' : dayStr===tomorrowStr ? 'Tomorrow'
+        : new Date(dayStr).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
+
+      let cells = '';
+      for (const i of idxs) {
+        if (!isDaylight(i) && i !== cur) continue;
+        const hh   = new Date(time[i]).getHours();
+        const lbl  = hh===0?'12a':hh<12?hh+'a':hh===12?'12p':(hh-12)+'p';
+        const r    = rh[i];
+        const rain = isRain(i);
+        const dry  = isDry(i);
+        const ico  = rain?'🌧':dry?'☀️':r<=thr+15?'🌫':'💧';
+        const cls  = dry?'dry':rain?'wet':'damp';
+        const rhColor = v => `hsl(${Math.round((1-Math.min(v,100)/100)*120)},75%,45%)`;
+        const rc   = rhColor(r);
+        const tf   = tempF(i);
+        const tStr = tf != null ? Math.round(tf) + '°' : '';
+        const mph  = wsmph?.[i] != null ? Math.round(wsmph[i]) : null;
+        const dirs = ['N','NE','E','SE','S','SW','W','NW'];
+        const dirStr = wd?.[i] != null ? dirs[Math.round(wd[i]/45)%8] : '';
+        const windStr = mph != null ? `${mph}mph ${dirStr}` : '';
+        cells += `<div class="hc ${cls}${i===cur?' now':''}">
+          <span class="ht">${i===cur?'Now':lbl}</span>
+          <span class="hi">${ico}</span>
+          <span class="hr" style="color:${rc}">${r}%</span>
+          ${pp?.[i]!=null?`<span class="rain">${pp[i]}% rain</span>`:''}
+          <span class="temp">${tStr}</span>
+          ${windStr?`<span class="wind">${windStr}</span>`:''}
+        </div>`;
+      }
+      strips += `<div class="strip-lbl">${dayLabel}</div><div class="rh-row">${cells}</div>`;
+    }
+
+    setOut(`
+      <div class="hero ${heroClass}">
+        <div class="place">${name}</div>
+        <div class="ans">${headline}</div>
+        <div class="det">${detail}</div>
+      </div>
+      ${strips}
+      <div class="updated">Last updated ${now2.toLocaleTimeString()}</div>
+    `);
+
+    // Scroll the current-hour cell into view; fall back to the 8am cell
+    requestAnimationFrame(() => {
+      const nowCell = document.querySelector('.hc.now');
+      if (nowCell) { nowCell.scrollIntoView({behavior:'smooth', block:'nearest', inline:'center'}); return; }
+      const eightAm = [...document.querySelectorAll('.hc')].find(el => el.querySelector('.ht')?.textContent.trim() === '8am');
+      if (eightAm) eightAm.scrollIntoView({behavior:'smooth', block:'nearest', inline:'center'});
+    });
+    if (!dryNow) showPollBar('Monitoring — checking every 15 min', false);
+    return dryNow;
+  } catch(e) {
+    setOut(`<p style="color:#f87171">Render error: ${e.message}</p>`);
+    return false;
+  }
+}
+
+function fmtFull(iso) {
+  const d = new Date(iso);
+  const today = new Date().toDateString();
+  const tom   = new Date(Date.now()+86400000).toDateString();
+  const day   = d.toDateString()===today?'today':d.toDateString()===tom?'tomorrow'
+    :d.toLocaleDateString(undefined,{weekday:'short'});
+  return day + ' ' + fmt(iso);
+}
+function fmt(iso) {
+  const d=new Date(iso),h=d.getHours(),m=d.getMinutes();
+  if(h===0)  return `12:${p(m)} AM`;
+  if(h<12)   return `${h}:${p(m)} AM`;
+  if(h===12) return `12:${p(m)} PM`;
+  return `${h-12}:${p(m)} PM`;
+}
+function p(n){ return n.toString().padStart(2,'0'); }
+</script>
+</body>
+</html>
