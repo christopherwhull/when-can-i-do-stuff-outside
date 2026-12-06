@@ -456,14 +456,28 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       heroClass = 'comfort';
       headline  = endsAt===-1 ? "✓ It's comfortable right now"
                                : `✓ Comfortable now — may get damp around ${fmtFull(time[endsAt])}`;
-      detail    = `RH ${rh[cur]}% (threshold ${thr}%)`;
+      const nowTf = tempF(cur); const nowMph = wsmph?.[cur];
+      const skyNames2 = ['clear','mainly clear','partly cloudy','overcast'];
+      const parts2 = [`RH ${rh[cur]}%≤${thr}%`];
+      if (nowTf != null) parts2.push(`${Math.round(nowTf)}°F≥${tmpThr}°F`);
+      if (nowMph != null) parts2.push(`${Math.round(nowMph)}mph≤${wndThr}mph`);
+      if (wc?.[cur] != null) parts2.push(skyNames2[Math.min(wc[cur],3)]??'cloudy');
+      if (moonMin > 0) { const m2=moonCalc(new Date(time[cur]).getTime(),lat,lon); parts2.push(`🌕${Math.round(m2.illum*100)}%`); }
+      detail = parts2.join(' · ');
     } else if (dryAt !== -1) {
       const sameDay = new Date(time[dryAt]).toDateString() === new Date().toDateString();
       const durSufx = minDur > 1 ? ` (${minDur}h window)` : '';
       headline = sameDay
         ? `Comfortable today around ${fmt(time[dryAt])}${durSufx}`
         : `Comfortable ${fmtFull(time[dryAt])}${durSufx}`;
-      detail = `RH ${rh[cur]}% now → ${rh[dryAt]}% at ${fmtFull(time[dryAt])}`;
+      const atTf = tempF(dryAt); const atMph = wsmph?.[dryAt];
+      const skyNames = ['clear','mainly clear','partly cloudy','overcast'];
+      const parts = [`RH ${rh[cur]}→${rh[dryAt]}%`];
+      if (atTf != null) parts.push(`${Math.round(tempF(cur)??atTf)}→${Math.round(atTf)}°F`);
+      if (atMph != null) parts.push(`${Math.round(wsmph[cur]??atMph)}→${Math.round(atMph)}mph`);
+      if (wc?.[dryAt] != null) parts.push(`sky: ${skyNames[Math.min(wc[dryAt],3)]??'–'}`);
+      if (moonMin > 0 && !isDaylight(dryAt)) { const md=moonCalc(new Date(time[dryAt]).getTime(),lat,lon); parts.push(`🌕${Math.round(md.illum*100)}% ${Math.round(md.alt)}°`); }
+      detail = parts.join(' · ') + ` at ${fmtFull(time[dryAt])}`;
     } else {
       // Find the best hour (lowest RH) and explain why it still fails
       let minRH=999, minI=cur;
