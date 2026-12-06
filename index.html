@@ -64,6 +64,7 @@
   .hero .det .dr { display:flex; align-items:center; gap:.45rem; }
   .hero .det .dr .di { font-size:.95rem; flex-shrink:0; }
   .hero .det .dr .dv { opacity:.9; }
+  .hero .det .dr .dv .x { color:#f87171; font-weight:700; }
 
   .rh-row { display:flex; gap:.35rem; overflow-x:auto; padding-bottom:.3rem; }
   .hc {
@@ -517,12 +518,14 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       const skyNamesB = ['clear','mainly clear','partly cloudy','overcast'];
       const btf = tempF(minI); const bmph = wsmph?.[minI];
       let dRows3 = `<div class="dr" style="opacity:.6;font-size:.7rem">Best: ${fmtFull(time[minI])}</div>`;
-      dRows3 += dr3('💧', `RH ${minRH}%${minRH>thr?' ✗ need ≤'+thr+'%':' ✓'}`);
-      if (isRain(minI)) dRows3 += dr3('🌧', 'rain expected ✗');
-      if (wc?.[minI] != null) dRows3 += dr3('☁️', `${skyNamesB[Math.min(wc[minI],3)]??'—'}${wc[minI]>skyMax?' ✗ need ≤'+skyNamesB[skyMax]:' ✓'}`);
-      if (btf != null) dRows3 += dr3('🌡', `${Math.round(btf)}°F${btf<tmpThr?' ✗ need ≥'+tmpThr+'°F':' ✓'}`);
-      if (bmph != null) dRows3 += dr3('💨', `${Math.round(bmph)} mph${bmph>wndThr?' ✗ need ≤'+wndThr+' mph':' ✓'}`);
-      if (moonMin > 0) { const mb=moonCalc(new Date(time[minI]).getTime(),lat,lon); dRows3 += dr3('🌕', `${Math.round(mb.illum*100)}%${mb.illum*100<moonMin?' ✗ need ≥'+moonMin+'%':' ✓'}, ${Math.round(mb.alt)}°`); }
+      const X = s => `<span class="x">✗ ${s}</span>`;
+      const OK = '✓';
+      dRows3 += dr3('💧', `RH ${minRH}%  ${minRH>thr?X('need ≤'+thr+'%'):OK}`);
+      if (isRain(minI)) dRows3 += dr3('🌧', `rain expected  ${X('')}`);
+      if (wc?.[minI] != null) dRows3 += dr3('☁️', `${skyNamesB[Math.min(wc[minI],3)]??'—'}  ${wc[minI]>skyMax?X('need ≤'+skyNamesB[skyMax]):OK}`);
+      if (btf != null) dRows3 += dr3('🌡', `${Math.round(btf)}°F  ${btf<tmpThr?X('need ≥'+tmpThr+'°F'):OK}`);
+      if (bmph != null) dRows3 += dr3('💨', `${Math.round(bmph)} mph  ${bmph>wndThr?X('need ≤'+wndThr+' mph'):OK}`);
+      if (moonMin > 0) { const mb=moonCalc(new Date(time[minI]).getTime(),lat,lon); dRows3 += dr3('🌕', `${Math.round(mb.illum*100)}%  ${mb.illum*100<moonMin?X('need ≥'+moonMin+'%'):OK}, ${Math.round(mb.alt)}°`); }
       detail = dRows3;
     }
 
