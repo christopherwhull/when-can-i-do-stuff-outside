@@ -7,7 +7,8 @@
 <style>
   body { font-family: sans-serif; background:#0f172a; color:#e2e8f0; padding:1rem 1.5rem; display:flex; gap:1.5rem; min-height:100vh; box-sizing:border-box; }
   #sidebar { width:260px; flex-shrink:0; }
-  #main    { flex:1; min-width:0; }
+  #main    { flex:1; min-width:0; width:100%; }
+  #out     { width:100%; }
   h1   { font-size:1.3rem; color:#f8fafc; margin-bottom:.3rem; }
   .sub { font-size:.82rem; color:#64748b; margin-bottom:1.2rem; }
 
@@ -94,7 +95,7 @@
   .updated   { font-size:.7rem; color:#334155; margin-top:.6rem; text-align:right; }
 
   /* Two-panel output table */
-  .out-table  { border:1px solid #334155; border-radius:.6rem; overflow:hidden; margin-top:.4rem; }
+  .out-table  { border:1px solid #334155; border-radius:.6rem; overflow:hidden; margin-top:.4rem; width:100%; }
   .out-heads  { display:grid; grid-template-columns:240px 1fr; border-bottom:1px solid #334155; }
   .out-head   { padding:.35rem .9rem; font-size:.68rem; font-weight:700; text-transform:uppercase;
                 letter-spacing:.08em; color:#64748b; background:#0f172a; }
