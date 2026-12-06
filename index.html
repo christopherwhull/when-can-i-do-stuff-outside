@@ -27,8 +27,12 @@
   .det { font-size:.73rem; color:#64748b; margin-bottom:.7rem; min-height:1rem; }
 
   .thr-row { display:flex; align-items:center; gap:.6rem; margin-bottom:1rem; font-size:.82rem; color:#94a3b8; }
-  .thr-row input { flex:1; accent-color:#3b82f6; }
+  .thr-row input[type=range] { flex:1; accent-color:#3b82f6; }
   .thr-row span  { color:#f1f5f9; font-weight:600; min-width:2.5rem; text-align:right; }
+  .thr-row select {
+    background:#1e293b; border:1px solid #334155; border-radius:.4rem;
+    color:#f1f5f9; font-size:.82rem; padding:.25rem .5rem; cursor:pointer; outline:none;
+  }
 
   /* polling status bar */
   #pollBar {
@@ -111,6 +115,14 @@
   <input type="checkbox" id="daylightOnly" style="accent-color:#3b82f6;width:1rem;height:1rem;cursor:pointer">
   <label for="daylightOnly" style="cursor:pointer">Daylight hours only</label>
 </div>
+<div class="thr-row">
+  <label>Sky conditions</label>
+  <select id="skyReq">
+    <option value="3">Any (incl. overcast)</option>
+    <option value="2">≤ Partly cloudy</option>
+    <option value="1">Clear only</option>
+  </select>
+</div>
 <div class="thr-row" style="gap:.5rem" id="moonRow">
   <input type="checkbox" id="moonReq" style="accent-color:#fbbf24;width:1rem;height:1rem;cursor:pointer">
   <label for="moonReq" style="cursor:pointer">🌕 Require moonlight (≥75% full &amp; 30°+ above horizon)</label>
@@ -166,6 +178,9 @@ document.getElementById('daylightOnly').addEventListener('change', e => {
   if (window._lastData) render(window._lastData);
 });
 document.getElementById('moonReq').addEventListener('change', () => {
+  if (window._lastData) render(window._lastData);
+});
+document.getElementById('skyReq').addEventListener('change', () => {
   if (window._lastData) render(window._lastData);
 });
 
@@ -277,7 +292,7 @@ async function fetchAndRender() {
     // forecast
     const fr = await fetch(
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-      `&hourly=relative_humidity_2m,relativehumidity_2m,temperature_2m,apparent_temperature,precipitation,precipitation_probability,windspeed_10m,winddirection_10m` +
+      `&hourly=relative_humidity_2m,relativehumidity_2m,temperature_2m,apparent_temperature,precipitation,precipitation_probability,windspeed_10m,winddirection_10m,weather_code` +
       `&daily=sunrise,sunset&timezone=auto&forecast_days=10`
     );
     const fj = await fr.json();
@@ -285,6 +300,7 @@ async function fetchAndRender() {
     if (!rh) { setOut('<p style="color:#f87171">No humidity data in forecast response</p>'); stopMonitor(); return; }
 
     window._lastData = { h: fj.hourly, rh, name, lat, lon,
+      wc: fj.hourly?.weather_code,
       ws: fj.hourly?.windspeed_10m, wd: fj.hourly?.winddirection_10m,
       sunrise: fj.daily?.sunrise, sunset: fj.daily?.sunset };
     const dry = render(window._lastData);
@@ -334,7 +350,7 @@ function moonCalc(dateMs, lat, lon) {
 }
 
 // ── Render (returns true if currently dry) ────────────────────────────────
-function render({ h, rh, name, lat, lon, ws, wd, sunrise, sunset }) {
+function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
   try {
     const thr    = parseInt(document.getElementById('thr').value, 10);
     const tmpThr = parseInt(document.getElementById('tmpThr').value, 10);
@@ -349,6 +365,7 @@ function render({ h, rh, name, lat, lon, ws, wd, sunrise, sunset }) {
     const wsmph = ws ? ws.map(v => v * 0.621371) : null;
     const daylightOnly = document.getElementById('daylightOnly').checked;
     const moonReq = document.getElementById('moonReq').checked;
+    const skyMax  = parseInt(document.getElementById('skyReq').value, 10);
     const goodMoon = i => {
       const m = moonCalc(new Date(time[i]).getTime(), lat, lon);
       return m.illum >= 0.75 && m.alt >= 30;
@@ -383,6 +400,7 @@ function render({ h, rh, name, lat, lon, ws, wd, sunrise, sunset }) {
       const tf = tempF(i);
       if (tf != null && tf < tmpThr) return false;
       if (wsmph?.[i] != null && wsmph[i] > wndThr) return false;
+      if (wc?.[i] != null && wc[i] > skyMax) return false;
       if (moonReq && !isDaylight(i) && !goodMoon(i)) return false;
       return true;
     };
@@ -416,6 +434,9 @@ function render({ h, rh, name, lat, lon, ws, wd, sunrise, sunset }) {
       const reasons = [];
       if (minRH > thr) reasons.push(`RH ${minRH}% (need ≤${thr}%)`);
       if (isRain(minI)) reasons.push('rain expected');
+      const skyNames = ['clear','mainly clear','partly cloudy','overcast'];
+      if (wc?.[minI] != null && wc[minI] > skyMax) reasons.push(`${skyNames[wc[minI]]??'cloudy'} (need ≤${skyNames[skyMax]})`);
+
       const btf = tempF(minI);
       if (btf != null && btf < tmpThr) reasons.push(`${Math.round(btf)}°F (need ≥${tmpThr}°F)`);
       if (wsmph?.[minI] != null && wsmph[minI] > wndThr) reasons.push(`${Math.round(wsmph[minI])}mph wind (need ≤${wndThr}mph)`);
@@ -447,7 +468,9 @@ function render({ h, rh, name, lat, lon, ws, wd, sunrise, sunset }) {
         const r    = rh[i];
         const rain = isRain(i);
         const dry  = isDry(i);
-        const ico  = rain?'🌧':dry?'☀️':r<=thr+15?'🌫':'💧';
+        const code = wc?.[i] ?? -1;
+        const skyIco = code===0?'☀️':code===1?'🌤':code===2?'⛅':code===3?'☁️':rain?'🌧':'🌫';
+        const ico  = rain ? '🌧' : skyIco;
         const cls  = dry?'dry':rain?'wet':'damp';
         const rhColor = v => `hsl(${Math.round((1-Math.min(v,100)/100)*120)},75%,45%)`;
         const rc   = rhColor(r);
