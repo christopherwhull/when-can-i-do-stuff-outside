@@ -511,8 +511,9 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       let endsAt=-1;
       for (let i=cur+1;i<time.length;i++) if(!isDry(i)){endsAt=i;break;}
       heroClass = 'comfort';
-      headline  = endsAt===-1 ? "✓ It's comfortable right now"
-                               : `✓ Comfortable now — may get damp around ${fmtFull(time[endsAt])}`;
+      const comfWord = daylightOnly ? 'Daytime & Comfortable' : 'Comfortable';
+      headline  = endsAt===-1 ? `✓ It's ${comfWord.toLowerCase()} right now`
+                               : `✓ ${comfWord} now — may get damp around ${fmtFull(time[endsAt])}`;
       const dr = (ico, cur_, thr_) => `<tr><td class="di">${ico}</td><td>${cur_}</td><td>${thr_}</td></tr>`;
       const skyNow = ['clear','mainly clear','partly cloudy','overcast'];
       const nowTf0 = tempF(cur); const nowMph0 = wsmph?.[cur];
@@ -526,9 +527,10 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
     } else if (dryAt !== -1) {
       const sameDay = new Date(time[dryAt]).toDateString() === new Date().toDateString();
       const durSufx = minDur > 1 ? ` (${minDur}h window)` : '';
+      const comfLabel = daylightOnly ? 'Daytime & Comfortable' : 'Comfortable';
       headline = sameDay
-        ? `Comfortable today around ${fmt(time[dryAt])}${durSufx}`
-        : `Comfortable ${fmtFull(time[dryAt])}${durSufx}`;
+        ? `${comfLabel} today around ${fmt(time[dryAt])}${durSufx}`
+        : `${comfLabel} ${fmtFull(time[dryAt])}${durSufx}`;
       const dr2 = (ico, cur_, fut_) => `<tr><td class="di">${ico}</td><td>${cur_}</td><td>${fut_}</td></tr>`;
       const skyNames = ['clear','mainly clear','partly cloudy','overcast'];
       const atTf = tempF(dryAt); const atMph = wsmph?.[dryAt];
@@ -544,7 +546,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       // Find the best hour (lowest RH) and explain why it still fails
       let minRH=999, minI=cur;
       for (let i=cur;i<time.length;i++) if(rh[i]<minRH){minRH=rh[i];minI=i;}
-      headline = `No comfortable hours in the next ${forecastDays} day${forecastDays!==1?'s':''}`;
+      headline = `No ${daylightOnly?'daytime & comfortable':'comfortable'} hours in the next ${forecastDays} day${forecastDays!==1?'s':''}`;
       // Icon rows showing why the best hour fails
       const dr3 = (ico, cur_, best_) => `<tr><td class="di">${ico}</td><td>${cur_}</td><td>${best_}</td></tr>`;
       const skyNamesB = ['clear','mainly clear','partly cloudy','overcast'];
