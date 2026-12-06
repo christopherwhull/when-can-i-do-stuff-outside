@@ -71,7 +71,9 @@
   .hero .det td.di  { font-size:1rem; padding-right:.5rem; width:1.4rem; }
   .hero .det td .x  { color:#f87171; font-weight:700; }
 
-  .rh-row { display:flex; gap:.35rem; overflow-x:auto; padding-bottom:.3rem; }
+  .rh-row  { display:flex; gap:.35rem; overflow-x:auto; padding-bottom:.3rem; align-items:flex-start; }
+  .run-ok  { display:flex; gap:.2rem; border:2px solid #fff; border-radius:.55rem; padding:.25rem; flex-shrink:0; }
+  .run-bad { display:flex; gap:.2rem; border:2px solid #1e293b; border-radius:.55rem; padding:.25rem; flex-shrink:0; }
   .hc {
     display:flex; flex-direction:column; align-items:center; gap:.2rem;
     min-width:48px; padding:.4rem .5rem; border-radius:.45rem;
@@ -589,7 +591,8 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       const dayLabel = dayStr===todayStr ? 'Today' : dayStr===tomorrowStr ? 'Tomorrow'
         : new Date(dayStr).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
 
-      let cells = '';
+      // Collect cells into runs of dry vs non-dry
+      const runs = []; // [{dry, cells:[html,...]}]
       for (const i of idxs) {
         if (!isDaylight(i) && i !== cur) continue;
         const hh   = new Date(time[i]).getHours();
@@ -609,13 +612,12 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
         const dirs = ['N','NE','E','SE','S','SW','W','NW'];
         const dirStr = wd?.[i] != null ? dirs[Math.round(wd[i]/45)%8] : '';
         const windStr = mph != null ? `${mph}mph ${dirStr}` : '';
-        // Moon indicator for nighttime cells
         const night = !isDaylight(i);
         const moon  = night ? moonCalc(new Date(time[i]).getTime(), lat, lon) : null;
         const gm    = moon && moon.illum * 100 >= moonLo && moon.illum * 100 <= moonHi && moon.alt >= 10;
         const moonStr = gm ? `🌕 ${Math.round(moon.illum*100)}% ${Math.round(moon.alt)}°` : '';
         const moonlitCls = gm ? ' moonlit' : '';
-        cells += `<div class="hc ${cls}${moonlitCls}${i===cur?' now':''}">
+        const cellHtml = `<div class="hc ${cls}${moonlitCls}${i===cur?' now':''}">
           <span class="ht">${i===cur?'Now':lbl}</span>
           <span class="hi">${ico}</span>
           <span class="hr" style="color:${rc}">${r}%</span>
@@ -624,10 +626,13 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
           ${windStr?`<span class="wind">${windStr}</span>`:''}
           ${moonStr?`<span class="moon">${moonStr}</span>`:''}
         </div>`;
+        if (!runs.length || runs[runs.length-1].dry !== dry) runs.push({dry, cells:[]});
+        runs[runs.length-1].cells.push(cellHtml);
       }
+      const rowHtml = runs.map(r => `<div class="${r.dry?'run-ok':'run-bad'}">${r.cells.join('')}</div>`).join('');
       const noonMs = new Date(dayStr + ' 12:00').getTime();
       const moonLbl = moonPhaseLabel(noonMs);
-      strips += `<div class="strip-lbl"><span>${dayLabel}</span><span class="moon-day">${moonLbl}</span></div><div class="rh-row">${cells}</div>`;
+      strips += `<div class="strip-lbl"><span>${dayLabel}</span><span class="moon-day">${moonLbl}</span></div><div class="rh-row">${rowHtml}</div>`;
     }
 
     setOut(`
@@ -655,8 +660,12 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
     // Scroll each day strip to noon
     requestAnimationFrame(() => {
       document.querySelectorAll('.rh-row').forEach(row => {
-        const noon = [...row.querySelectorAll('.hc')].find(el => el.querySelector('.ht')?.textContent.trim() === '12pm');
-        if (noon) row.scrollLeft = noon.offsetLeft - row.offsetWidth / 2 + noon.offsetWidth / 2;
+        const noon = [...row.querySelectorAll('.hc')].find(el => el.querySelector('.ht')?.textContent.trim() === '12p');
+        if (noon) {
+          const run = noon.closest('.run-ok,.run-bad');
+          const cellLeft = (run ? run.offsetLeft : 0) + noon.offsetLeft;
+          row.scrollLeft = cellLeft - row.offsetWidth / 2 + noon.offsetWidth / 2;
+        }
       });
     });
     if (!dryNow) showPollBar('Monitoring — checking every 15 min', false);
