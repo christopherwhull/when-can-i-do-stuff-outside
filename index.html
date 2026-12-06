@@ -61,9 +61,11 @@
   .hero .ans   { font-size:1.35rem; font-weight:700; color:#f8fafc; line-height:1.3; }
   .hero .det        { font-size:.8rem; color:#93c5fd; margin-top:.5rem; }
   .hero.comfort .det { color:#86efac; }
-  .hero .det table  { border-collapse:collapse; }
+  .hero .det table  { border-collapse:collapse; width:100%; }
+  .hero .det th     { font-size:.65rem; text-transform:uppercase; letter-spacing:.06em; opacity:.5;
+                      padding:.1rem .4rem .25rem 0; text-align:left; font-weight:600; }
   .hero .det td     { padding:.15rem .4rem .15rem 0; vertical-align:middle; white-space:nowrap; }
-  .hero .det td.di  { font-size:1rem; padding-right:.5rem; }
+  .hero .det td.di  { font-size:1rem; padding-right:.5rem; width:1.4rem; }
   .hero .det td .x  { color:#f87171; font-weight:700; }
 
   .rh-row { display:flex; gap:.35rem; overflow-x:auto; padding-bottom:.3rem; }
@@ -493,50 +495,53 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       heroClass = 'comfort';
       headline  = endsAt===-1 ? "✓ It's comfortable right now"
                                : `✓ Comfortable now — may get damp around ${fmtFull(time[endsAt])}`;
-      const dr = (ico, txt) => `<tr><td class="di">${ico}</td><td>${txt}</td></tr>`;
+      const dr = (ico, cur_, thr_) => `<tr><td class="di">${ico}</td><td>${cur_}</td><td>${thr_}</td></tr>`;
       const skyNow = ['clear','mainly clear','partly cloudy','overcast'];
       const nowTf0 = tempF(cur); const nowMph0 = wsmph?.[cur];
-      let dRows = dr('💧', `RH ${rh[cur]}% (need ≤${thr}%)`);
-      if (nowTf0 != null) dRows += dr('🌡', `${Math.round(nowTf0)}°F (need ≥${tmpThr}°F)`);
-      if (nowMph0 != null) dRows += dr('💨', `${Math.round(nowMph0)} mph (need ≤${wndThr} mph)`);
-      if (wc?.[cur] != null) dRows += dr('☁️', skyNow[Math.min(wc[cur],3)]??'—');
-      if (moonMin > 0) { const m2=moonCalc(new Date(time[cur]).getTime(),lat,lon); dRows += dr('🌕', `${Math.round(m2.illum*100)}% illuminated, ${Math.round(m2.alt)}° up`); }
-      detail = `<table>${dRows}</table>`;
+      const thead = `<thead><tr><th></th><th>Current</th><th>Need</th></tr></thead>`;
+      let dRows = dr('💧', `RH ${rh[cur]}%`, `≤${thr}%`);
+      if (nowTf0 != null) dRows += dr('🌡', `${Math.round(nowTf0)}°F`, `≥${tmpThr}°F`);
+      if (nowMph0 != null) dRows += dr('💨', `${Math.round(nowMph0)} mph`, `≤${wndThr} mph`);
+      if (wc?.[cur] != null) dRows += dr('☁️', skyNow[Math.min(wc[cur],3)]??'—', skyNow[skyMax]??'—');
+      if (moonMin > 0) { const m2=moonCalc(new Date(time[cur]).getTime(),lat,lon); dRows += dr('🌕', `${Math.round(m2.illum*100)}% / ${Math.round(m2.alt)}°`, `≥${moonMin}% / 10°+`); }
+      detail = `<table>${thead}<tbody>${dRows}</tbody></table>`;
     } else if (dryAt !== -1) {
       const sameDay = new Date(time[dryAt]).toDateString() === new Date().toDateString();
       const durSufx = minDur > 1 ? ` (${minDur}h window)` : '';
       headline = sameDay
         ? `Comfortable today around ${fmt(time[dryAt])}${durSufx}`
         : `Comfortable ${fmtFull(time[dryAt])}${durSufx}`;
-      const dr2 = (ico, txt) => `<tr><td class="di">${ico}</td><td>${txt}</td></tr>`;
+      const dr2 = (ico, cur_, fut_) => `<tr><td class="di">${ico}</td><td>${cur_}</td><td>${fut_}</td></tr>`;
       const skyNames = ['clear','mainly clear','partly cloudy','overcast'];
       const atTf = tempF(dryAt); const atMph = wsmph?.[dryAt];
       const curTf = tempF(cur);  const curMph = wsmph?.[cur];
-      let dRows2 = dr2('💧', `RH ${rh[cur]}% → ${rh[dryAt]}%`);
-      if (atTf != null) dRows2 += dr2('🌡', `${Math.round(curTf??atTf)}°F → ${Math.round(atTf)}°F`);
-      if (atMph != null) dRows2 += dr2('💨', `${Math.round(curMph??atMph)} mph → ${Math.round(atMph)} mph`);
-      if (wc?.[dryAt] != null) dRows2 += dr2('☁️', `${skyNames[Math.min(wc[cur]??wc[dryAt],3)]??'—'} → ${skyNames[Math.min(wc[dryAt],3)]??'—'}`);
-      if (moonMin > 0 && !isDaylight(dryAt)) { const md=moonCalc(new Date(time[dryAt]).getTime(),lat,lon); dRows2 += dr2('🌕', `${Math.round(md.illum*100)}% illuminated, ${Math.round(md.alt)}° up`); }
-      detail = `<table>${dRows2}</table>`;
+      const thead2 = `<thead><tr><th></th><th>Current</th><th>${fmtFull(time[dryAt])}</th></tr></thead>`;
+      let dRows2 = dr2('💧', `RH ${rh[cur]}%`, `${rh[dryAt]}%`);
+      if (atTf != null) dRows2 += dr2('🌡', `${Math.round(curTf??atTf)}°F`, `${Math.round(atTf)}°F`);
+      if (atMph != null) dRows2 += dr2('💨', `${Math.round(curMph??atMph)} mph`, `${Math.round(atMph)} mph`);
+      if (wc?.[dryAt] != null) dRows2 += dr2('☁️', skyNames[Math.min(wc[cur]??3,3)]??'—', skyNames[Math.min(wc[dryAt],3)]??'—');
+      if (moonMin > 0 && !isDaylight(dryAt)) { const md=moonCalc(new Date(time[dryAt]).getTime(),lat,lon); dRows2 += dr2('🌕', '—', `${Math.round(md.illum*100)}% / ${Math.round(md.alt)}°`); }
+      detail = `<table>${thead2}<tbody>${dRows2}</tbody></table>`;
     } else {
       // Find the best hour (lowest RH) and explain why it still fails
       let minRH=999, minI=cur;
       for (let i=cur;i<time.length;i++) if(rh[i]<minRH){minRH=rh[i];minI=i;}
       headline = `No comfortable hours in the next ${forecastDays} day${forecastDays!==1?'s':''}`;
       // Icon rows showing why the best hour fails
-      const dr3 = (ico, txt) => `<tr><td class="di">${ico}</td><td>${txt}</td></tr>`;
+      const dr3 = (ico, cur_, best_) => `<tr><td class="di">${ico}</td><td>${cur_}</td><td>${best_}</td></tr>`;
       const skyNamesB = ['clear','mainly clear','partly cloudy','overcast'];
       const btf = tempF(minI); const bmph = wsmph?.[minI];
       const X = s => `<span class="x">✗ ${s}</span>`;
       const OK = '✓';
-      let dRows3 = `<tr><td colspan="2" style="opacity:.6;font-size:.7rem;padding-bottom:.3rem">Best: ${fmtFull(time[minI])}</td></tr>`;
-      dRows3 += dr3('💧', `RH ${minRH}%  ${minRH>thr?X('need ≤'+thr+'%'):OK}`);
-      if (isRain(minI)) dRows3 += dr3('🌧', `rain expected  ${X('')}`);
-      if (wc?.[minI] != null) dRows3 += dr3('☁️', `${skyNamesB[Math.min(wc[minI],3)]??'—'}  ${wc[minI]>skyMax?X('need ≤'+skyNamesB[skyMax]):OK}`);
-      if (btf != null) dRows3 += dr3('🌡', `${Math.round(btf)}°F  ${btf<tmpThr?X('need ≥'+tmpThr+'°F'):OK}`);
-      if (bmph != null) dRows3 += dr3('💨', `${Math.round(bmph)} mph  ${bmph>wndThr?X('need ≤'+wndThr+' mph'):OK}`);
-      if (moonMin > 0) { const mb=moonCalc(new Date(time[minI]).getTime(),lat,lon); dRows3 += dr3('🌕', `${Math.round(mb.illum*100)}%  ${mb.illum*100<moonMin?X('need ≥'+moonMin+'%'):OK}, ${Math.round(mb.alt)}°`); }
-      detail = `<table>${dRows3}</table>`;
+      const curMph3 = wsmph?.[cur]; const curTf3 = tempF(cur);
+      const thead3 = `<thead><tr><th></th><th>Current</th><th>Best (${fmtFull(time[minI])})</th></tr></thead>`;
+      let dRows3 = dr3('💧', `RH ${rh[cur]}%`, `${minRH}%  ${minRH>thr?X('need ≤'+thr+'%'):OK}`);
+      if (isRain(minI)) dRows3 += dr3('🌧', '—', `rain  ${X('')}`);
+      if (wc?.[minI] != null) dRows3 += dr3('☁️', skyNamesB[Math.min(wc[cur]??3,3)]??'—', `${skyNamesB[Math.min(wc[minI],3)]??'—'}  ${wc[minI]>skyMax?X('need ≤'+skyNamesB[skyMax]):OK}`);
+      if (btf != null) dRows3 += dr3('🌡', `${Math.round(curTf3??btf)}°F`, `${Math.round(btf)}°F  ${btf<tmpThr?X('need ≥'+tmpThr+'°F'):OK}`);
+      if (bmph != null) dRows3 += dr3('💨', `${Math.round(curMph3??bmph)} mph`, `${Math.round(bmph)} mph  ${bmph>wndThr?X('need ≤'+wndThr+' mph'):OK}`);
+      if (moonMin > 0) { const mb=moonCalc(new Date(time[minI]).getTime(),lat,lon); dRows3 += dr3('🌕', '—', `${Math.round(mb.illum*100)}% / ${Math.round(mb.alt)}°  ${mb.illum*100<moonMin?X('need ≥'+moonMin+'%'):OK}`); }
+      detail = `<table>${thead3}<tbody>${dRows3}</tbody></table>`;
     }
 
     // Build day groups
