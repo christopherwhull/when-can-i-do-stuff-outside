@@ -88,6 +88,30 @@
   .hero .det td .x  { color:#f87171; font-weight:700; }
 
   .rh-row  { display:flex; gap:.35rem; overflow-x:auto; padding-bottom:.3rem; align-items:flex-start; }
+
+  /* ── Phone layout ── */
+  @media (max-width: 700px) {
+    body { flex-direction:column; padding:.75rem; gap:.75rem; }
+    #sidebar { width:100%; display:block; }
+    h1 { font-size:1.1rem; }
+    .sub { display:none; }
+
+    /* Sliders in a 2-column grid (Row 1) */
+    .sliders-grid { display:grid; grid-template-columns:1fr 1fr; gap:.5rem .8rem; margin-bottom:.6rem; }
+    .sliders-grid .thr-row { margin-bottom:0; }
+
+    /* Controls row: location + buttons full width */
+    .row { flex-wrap:wrap; }
+    .city-wrap { flex:1 1 100%; }
+
+    /* Forecast day strips scroll horizontally per row (already do) */
+    .out-heads { display:none; }
+    .strip-lbl { font-size:.65rem; }
+    .strip-lbl .ok-windows { font-size:.82rem; }
+
+    /* Hide sidebar link on phone */
+    #sidebar > div:last-child { display:none; }
+  }
   .run-ok  { display:flex; gap:.2rem; border:2px solid #fff; border-radius:.55rem; padding:.25rem; flex-shrink:0; }
   .run-bad { display:flex; gap:.2rem; border:2px solid #1e293b; border-radius:.55rem; padding:.25rem; flex-shrink:0; }
   .hc {
@@ -140,8 +164,9 @@
 </div>
 <div class="det" id="det"></div>
 
+<div class="sliders-grid">
 <div class="thr-row">
-  <label>Comfortable when RH ≤</label>
+  <label>RH ≤</label>
   <input type="range" id="thr" min="45" max="80" value="65" step="5">
   <span id="thrVal">65%</span>
 </div>
@@ -155,14 +180,26 @@
   <input type="range" id="wndThr" min="0" max="40" value="20" step="1">
   <span id="wndThrVal">20 mph</span>
 </div>
+<div class="thr-row">
+  <label>Need ≥</label>
+  <input type="range" id="durThr" min="1" max="24" value="1" step="1">
+  <span id="durThrVal">1 hr</span>
+</div>
+<div class="thr-row" id="moonRow">
+  <label>🌕 ≥</label>
+  <input type="range" id="moonMin" min="0" max="100" value="0" step="5" style="accent-color:#fbbf24">
+  <span id="moonMinVal" style="color:#fbbf24;min-width:2.5rem">Off</span>
+</div>
+<div class="thr-row" id="moonMaxRow">
+  <label>🌕 ≤</label>
+  <input type="range" id="moonMax" min="0" max="100" value="100" step="5" style="accent-color:#fbbf24">
+  <span id="moonMaxVal" style="color:#fbbf24;min-width:2.5rem">100%</span>
+</div>
+</div><!-- .sliders-grid -->
+
 <div class="thr-row" style="gap:.5rem">
   <input type="checkbox" id="daylightOnly" style="accent-color:#3b82f6;width:1rem;height:1rem;cursor:pointer">
   <label for="daylightOnly" style="cursor:pointer">Daylight hours only</label>
-</div>
-<div class="thr-row">
-  <label>Need at least</label>
-  <input type="range" id="durThr" min="1" max="24" value="1" step="1">
-  <span id="durThrVal">1 hr</span>
 </div>
 <div class="thr-row">
   <label>Sky conditions</label>
@@ -171,16 +208,6 @@
     <option value="2">≤ Partly cloudy</option>
     <option value="1">Clear only</option>
   </select>
-</div>
-<div class="thr-row" id="moonRow">
-  <label>🌕 Moon ≥</label>
-  <input type="range" id="moonMin" min="0" max="100" value="0" step="5" style="accent-color:#fbbf24">
-  <span id="moonMinVal" style="color:#fbbf24;min-width:2.5rem">Off</span>
-</div>
-<div class="thr-row" id="moonMaxRow">
-  <label>🌕 Moon ≤</label>
-  <input type="range" id="moonMax" min="0" max="100" value="100" step="5" style="accent-color:#fbbf24">
-  <span id="moonMaxVal" style="color:#fbbf24;min-width:2.5rem">100%</span>
 </div>
 
 <div id="pollBar">
