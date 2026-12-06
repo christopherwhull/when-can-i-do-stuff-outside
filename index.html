@@ -94,6 +94,7 @@
 
   .strip-lbl { font-size:.7rem; text-transform:uppercase; letter-spacing:.07em; color:#64748b; margin-bottom:.4rem; display:flex; align-items:center; gap:.5rem; }
   .strip-lbl .moon-day { font-size:.75rem; color:#fbbf24; text-transform:none; letter-spacing:0; }
+  .strip-lbl .ok-windows { margin-left:auto; font-size:.72rem; color:#fb923c; font-weight:600; text-transform:none; letter-spacing:0; white-space:nowrap; }
   .updated   { font-size:.7rem; color:#334155; margin-top:.6rem; text-align:right; }
 
   /* Two-panel output table */
@@ -632,7 +633,18 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       const rowHtml = runs.map(r => `<div class="${r.dry?'run-ok':'run-bad'}">${r.cells.join('')}</div>`).join('');
       const noonMs = new Date(dayStr + ' 12:00').getTime();
       const moonLbl = moonPhaseLabel(noonMs);
-      strips += `<div class="strip-lbl"><span>${dayLabel}</span><span class="moon-day">${moonLbl}</span></div><div class="rh-row">${rowHtml}</div>`;
+      // Build acceptable window ranges for this day
+      const fmtH = i => { const h=new Date(time[i]).getHours(); return h===0?'12a':h<12?h+'a':h===12?'12p':(h-12)+'p'; };
+      const okIdxs = idxs.filter(i => isDry(i));
+      const windows = [];
+      for (let k=0; k<okIdxs.length; ) {
+        let start=okIdxs[k], end=okIdxs[k];
+        while (k+1<okIdxs.length && okIdxs[k+1]===okIdxs[k]+1) { k++; end=okIdxs[k]; }
+        windows.push(start===end ? fmtH(start) : `${fmtH(start)}–${fmtH(end)}`);
+        k++;
+      }
+      const okStr = windows.length ? `<span class="ok-windows">${windows.join(', ')}</span>` : '';
+      strips += `<div class="strip-lbl"><span>${dayLabel}</span><span class="moon-day">${moonLbl}</span>${okStr}</div><div class="rh-row">${rowHtml}</div>`;
     }
 
     setOut(`
