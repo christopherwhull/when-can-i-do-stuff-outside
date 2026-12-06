@@ -737,8 +737,17 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
         if (feelVals.length) fcastLines.push(`Feels like: ${Math.round(Math.min(...feelVals))}–${Math.round(Math.max(...feelVals))}°F`);
         if (mphVals.length)  fcastLines.push(`Wind: up to ${Math.round(Math.max(...mphVals))} mph`);
         if (ppVals.length)   fcastLines.push(`${precipStr||'Precipitation'} chance: ${Math.round(Math.max(...ppVals))}%`);
-        if (precipStr)       fcastLines.push(precipStr);
         if (skyStr)          fcastLines.push(`Sky: ${skyStr}`);
+        if (precipStr)       fcastLines.push(precipStr);
+        // Sunrise / sunset for this day
+        const dl = daylightMap[new Date(time[s]).toDateString()];
+        if (dl) {
+          const fmtT = d => d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+          fcastLines.push(`Sunrise: ${fmtT(dl.rise)}  Sunset: ${fmtT(dl.set)}`);
+        }
+        // Moon phase at noon of this day
+        const noonMsW = new Date(new Date(time[s]).toDateString() + ' 12:00').getTime();
+        fcastLines.push(`Moon: ${moonPhaseLabel(noonMsW)}`);
         const fcastAttr = encodeURIComponent(fcastLines.join('|'));
         winSpans.push(`<span class="win-link" data-start="${tS}" data-end="${tE}" data-loc="${name}" data-fetched="${now2.toISOString()}" data-fcast="${fcastAttr}" title="Add to calendar / set alarm">${lbl2}</span>`);
         k++;
