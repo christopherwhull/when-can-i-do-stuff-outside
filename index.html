@@ -664,7 +664,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
     const tomorrowStr = new Date(now2.getTime()+86400000).toDateString();
 
     // Compute acceptable windows per day for the results box
-    const fmtHr = i => { const h=new Date(time[i]).getHours(); return h===0?'12am':h<12?h+'am':h===12?'12pm':(h-12)+'pm'; };
+    const fmtHr = i => { const h=new Date(time[i]).getHours(); return h===0?'12am':h<12?h+'am':h===12?'Noon':(h-12)+'pm'; };
     let windowRows = '';
     for (const [dayStr, idxs] of Object.entries(days)) {
       const okIdxs = idxs.filter(i => isDry(i));
@@ -691,7 +691,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       for (const i of idxs) {
         if (!isDaylight(i) && i !== cur) continue;
         const hh   = new Date(time[i]).getHours();
-        const lbl  = hh===0?'12a':hh<12?hh+'a':hh===12?'12p':(hh-12)+'p';
+        const lbl  = hh===0?'12am':hh<12?hh+'am':hh===12?'Noon':(hh-12)+'pm';
         const r    = rh[i];
         const rain = isRain(i);
         const dry  = isDry(i);
@@ -728,7 +728,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       const noonMs = new Date(dayStr + ' 12:00').getTime();
       const moonLbl = moonPhaseLabel(noonMs);
       // Build acceptable window ranges for this day
-      const fmtH = i => { const h=new Date(time[i]).getHours(); return h===0?'12am':h<12?h+'am':h===12?'12pm':(h-12)+'pm'; };
+      const fmtH = i => { const h=new Date(time[i]).getHours(); return h===0?'12am':h<12?h+'am':h===12?'Noon':(h-12)+'pm'; };
       const okIdxs = idxs.filter(i => isDry(i));
       const windows = [];
       for (let k=0; k<okIdxs.length; ) {
@@ -766,7 +766,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
     // Scroll each day strip to noon
     requestAnimationFrame(() => {
       document.querySelectorAll('.rh-row').forEach(row => {
-        const noon = [...row.querySelectorAll('.hc')].find(el => el.querySelector('.ht')?.textContent.trim() === '12p');
+        const noon = [...row.querySelectorAll('.hc')].find(el => el.querySelector('.ht')?.textContent.trim() === 'Noon');
         if (noon) {
           const run = noon.closest('.run-ok,.run-bad');
           const cellLeft = (run ? run.offsetLeft : 0) + noon.offsetLeft;
