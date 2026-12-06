@@ -123,9 +123,10 @@
     <option value="1">Clear only</option>
   </select>
 </div>
-<div class="thr-row" style="gap:.5rem" id="moonRow">
-  <input type="checkbox" id="moonReq" style="accent-color:#fbbf24;width:1rem;height:1rem;cursor:pointer">
-  <label for="moonReq" style="cursor:pointer">🌕 Require moonlight (≥75% full &amp; 30°+ above horizon)</label>
+<div class="thr-row" id="moonRow">
+  <label>🌕 Moon phase ≥</label>
+  <input type="range" id="moonPct" min="0" max="100" value="75" step="5" style="accent-color:#fbbf24">
+  <span id="moonPctVal" style="color:#fbbf24;min-width:3rem">75%</span>
 </div>
 
 <div id="pollBar">
@@ -177,7 +178,9 @@ document.getElementById('daylightOnly').addEventListener('change', e => {
   document.getElementById('moonRow').style.display = e.target.checked ? 'none' : '';
   if (window._lastData) render(window._lastData);
 });
-document.getElementById('moonReq').addEventListener('change', () => {
+document.getElementById('moonPct').addEventListener('input', e => {
+  const v = parseInt(e.target.value, 10);
+  document.getElementById('moonPctVal').textContent = v === 0 ? 'Off' : `${v}%`;
   if (window._lastData) render(window._lastData);
 });
 document.getElementById('skyReq').addEventListener('change', () => {
@@ -364,11 +367,12 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
     // Open-Meteo wind is km/h; convert to mph
     const wsmph = ws ? ws.map(v => v * 0.621371) : null;
     const daylightOnly = document.getElementById('daylightOnly').checked;
-    const moonReq = document.getElementById('moonReq').checked;
+    const moonMin = parseInt(document.getElementById('moonPct').value, 10);
     const skyMax  = parseInt(document.getElementById('skyReq').value, 10);
     const goodMoon = i => {
+      if (moonMin === 0) return true;
       const m = moonCalc(new Date(time[i]).getTime(), lat, lon);
-      return m.illum >= 0.75 && m.alt >= 30;
+      return m.illum * 100 >= moonMin && m.alt >= 10;
     };
     // Build date-string → {rise, set} map from daily arrays
     const daylightMap = {};
@@ -401,7 +405,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       if (tf != null && tf < tmpThr) return false;
       if (wsmph?.[i] != null && wsmph[i] > wndThr) return false;
       if (wc?.[i] != null && wc[i] > skyMax) return false;
-      if (moonReq && !isDaylight(i) && !goodMoon(i)) return false;
+      if (moonMin > 0 && !isDaylight(i) && !goodMoon(i)) return false;
       return true;
     };
     const dryNow = isDry(cur);
@@ -483,7 +487,7 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
         // Moon indicator for nighttime cells
         const night = !isDaylight(i);
         const moon  = night ? moonCalc(new Date(time[i]).getTime(), lat, lon) : null;
-        const gm    = moon && moon.illum >= 0.75 && moon.alt >= 30;
+        const gm    = moon && moon.illum * 100 >= moonMin && moon.alt >= 10;
         const moonStr = gm ? `🌕 ${Math.round(moon.illum*100)}% ${Math.round(moon.alt)}°` : '';
         const moonlitCls = gm ? ' moonlit' : '';
         cells += `<div class="hc ${cls}${moonlitCls}${i===cur?' now':''}">
