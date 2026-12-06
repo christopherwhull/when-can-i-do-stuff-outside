@@ -81,7 +81,8 @@
   .hc .moon { font-size:.6rem; color:#fbbf24; }
   .hc.moonlit { background:#1c1a0855; border-color:#ca8a04; }
 
-  .strip-lbl { font-size:.7rem; text-transform:uppercase; letter-spacing:.07em; color:#64748b; margin-bottom:.4rem; }
+  .strip-lbl { font-size:.7rem; text-transform:uppercase; letter-spacing:.07em; color:#64748b; margin-bottom:.4rem; display:flex; align-items:center; gap:.5rem; }
+  .strip-lbl .moon-day { font-size:.75rem; color:#fbbf24; text-transform:none; letter-spacing:0; }
   .updated   { font-size:.7rem; color:#334155; margin-top:.6rem; text-align:right; }
 </style>
 </head>
@@ -352,6 +353,18 @@ function moonCalc(dateMs, lat, lon) {
   return { alt, illum }; // alt in degrees, illum 0–1
 }
 
+function moonPhaseLabel(dateMs) {
+  // Fraction through the lunar cycle (0=new, 0.25=first quarter, 0.5=full, 0.75=last quarter)
+  const CYCLE = 29.530589 * 86400000;
+  const KNOWN_NEW = Date.UTC(2000, 0, 6, 18, 14); // Jan 6 2000 new moon
+  const frac = ((dateMs - KNOWN_NEW) % CYCLE + CYCLE) % CYCLE / CYCLE;
+  const emojis = ['🌑','🌒','🌓','🌔','🌕','🌖','🌗','🌘'];
+  const emoji = emojis[Math.round(frac * 8) % 8];
+  // Illumination from fraction
+  const illum = Math.round((1 - Math.cos(frac * 2 * Math.PI)) / 2 * 100);
+  return `${emoji} ${illum}%`;
+}
+
 // ── Render (returns true if currently dry) ────────────────────────────────
 function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
   try {
@@ -503,7 +516,9 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
           ${moonStr?`<span class="moon">${moonStr}</span>`:''}
         </div>`;
       }
-      strips += `<div class="strip-lbl">${dayLabel}</div><div class="rh-row">${cells}</div>`;
+      const noonMs = new Date(dayStr + ' 12:00').getTime();
+      const moonLbl = moonPhaseLabel(noonMs);
+      strips += `<div class="strip-lbl"><span>${dayLabel}</span><span class="moon-day">${moonLbl}</span></div><div class="rh-row">${cells}</div>`;
     }
 
     setOut(`
