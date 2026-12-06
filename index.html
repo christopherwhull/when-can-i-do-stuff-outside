@@ -652,12 +652,12 @@ function render({ h, rh, name, lat, lon, ws, wd, wc, sunrise, sunset }) {
       <div class="updated">Last updated ${now2.toLocaleTimeString()}</div>
     `);
 
-    // Scroll the current-hour cell into view; fall back to the 8am cell
+    // Scroll each day strip to noon
     requestAnimationFrame(() => {
-      const nowCell = document.querySelector('.hc.now');
-      if (nowCell) { nowCell.scrollIntoView({behavior:'smooth', block:'nearest', inline:'center'}); return; }
-      const eightAm = [...document.querySelectorAll('.hc')].find(el => el.querySelector('.ht')?.textContent.trim() === '8am');
-      if (eightAm) eightAm.scrollIntoView({behavior:'smooth', block:'nearest', inline:'center'});
+      document.querySelectorAll('.rh-row').forEach(row => {
+        const noon = [...row.querySelectorAll('.hc')].find(el => el.querySelector('.ht')?.textContent.trim() === '12pm');
+        if (noon) row.scrollLeft = noon.offsetLeft - row.offsetWidth / 2 + noon.offsetWidth / 2;
+      });
     });
     if (!dryNow) showPollBar('Monitoring — checking every 15 min', false);
     return dryNow;
