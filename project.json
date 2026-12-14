@@ -1,0 +1,28 @@
+{
+  "_about": "Machine-readable description of this project.",
+  "name": "when-can-i-do-stuff-outside",
+  "title": "10-day hourly outdoor comfort forecast",
+  "description": "Single-page app that scans a 10-day hourly forecast and reports the first hour that meets every comfort threshold (humidity, feels-like temperature, wind, no rain, optional daylight only). Re-checks every 15 minutes.",
+  "author": "Christopher Hull",
+  "rules": "https://christopherwhull.github.io/project.json",
+  "repository": "https://github.com/christopherwhull/when-can-i-do-stuff-outside",
+  "documentation": "https://christopherwhull.github.io/when-can-i-do-stuff-outside/",
+  "language": "HTML / JavaScript",
+  "runs_on": "Any modern browser; no backend",
+  "requires": [
+    "Open-Meteo forecast API (free, no key)",
+    "ipinfo.io for location (editable)"
+  ],
+  "entry_points": [
+    {
+      "file": "index.html",
+      "purpose": "The whole app"
+    }
+  ],
+  "pages": {
+    "index.html": "The app"
+  },
+  "other_docs": [
+    "changes.md"
+  ]
+}
